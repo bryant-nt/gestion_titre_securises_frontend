@@ -1,0 +1,96 @@
+<div class="coquille" [class.replie]="!menuOuvert()">
+  <!-- ======== Barre latérale ======== -->
+  <aside class="sidebar">
+    <div class="marque">
+      <div class="logo"><i class="bi bi-shield-check"></i></div>
+      <div>
+        <div class="nom">SITFS</div>
+        <div class="sous">Titres Fonciers Sécurisés</div>
+      </div>
+    </div>
+    <nav>
+      @for (g of menu(); track g.titre) {
+        <div class="groupe">{{ g.titre }}</div>
+        @for (e of g.entrees; track e.lien) {
+          <a [routerLink]="e.lien" routerLinkActive="actif" [routerLinkActiveOptions]="{ exact: e.lien === '/titres' }">
+            <i class="bi" [class]="'bi-' + e.icone"></i><span>{{ e.libelle }}</span>
+          </a>
+        }
+      }
+    </nav>
+    <div class="drapeau"><span class="r"></span><span class="v"></span><span class="b"></span></div>
+  </aside>
+
+  <!-- ======== Zone principale ======== -->
+  <div class="principal">
+    <header class="topbar">
+      <button class="btn icone lien" (click)="menuOuvert.set(!menuOuvert())" title="Menu"><i class="bi bi-list"></i></button>
+      <div class="institution">
+        <strong>République du Burundi</strong>
+        <span></span>
+      </div>
+      <span class="espace"></span>
+
+      <div class="cloche" (click)="basculerNotifications($event)" title="Notifications">
+        <i class="bi bi-bell"></i>
+        @if (notifications.nonLues() > 0) { <span class="compteur">{{ notifications.nonLues() > 99 ? '99+' : notifications.nonLues() }}</span> }
+        @if (panneauNotif()) {
+          <div class="panneau" (click)="$event.stopPropagation()">
+            <div class="panneau-entete">
+              <strong>Notifications</strong>
+              <button class="btn lien petit" (click)="toutLu()">Tout marquer comme lu</button>
+            </div>
+            <div class="panneau-liste">
+              @for (n of liste(); track n.id) {
+                <div class="notif" [class.non-lue]="!n.lu" (click)="ouvrirNotification(n)">
+                  <i class="bi" [class.bi-info-circle]="n.type === 'INFO'" [class.bi-check-circle]="n.type === 'SUCCES'"
+                     [class.bi-exclamation-triangle]="n.type === 'ALERTE'" [class.bi-lightning-charge]="n.type === 'ACTION'" [class]="n.type"></i>
+                  <div>
+                    <div class="gras">{{ n.titre }}</div>
+                    <div class="texte">{{ n.message }}</div>
+                    <div class="date">{{ n.creeLe | date: 'dd/MM/yyyy HH:mm' }}</div>
+                  </div>
+                </div>
+              } @empty {
+                <div class="vide"><i class="bi bi-bell-slash"></i>Aucune notification</div>
+              }
+            </div>
+            <a class="voir-tout" routerLink="/notifications" (click)="panneauNotif.set(false)">Voir toutes les notifications</a>
+          </div>
+        }
+      </div>
+
+      <div class="utilisateur" (click)="basculerUtilisateur($event)">
+        <div class="avatar">{{ initiales() }}</div>
+        <div class="identite">
+          <strong>{{ auth.profil()?.nomComplet }}</strong>
+          <span>{{ auth.profil()?.roleLibelle }}</span>
+        </div>
+        <i class="bi bi-chevron-down"></i>
+        @if (menuUtilisateur()) {
+          <div class="menu-utilisateur" (click)="$event.stopPropagation()">
+            <a routerLink="/profil" (click)="menuUtilisateur.set(false)"><i class="bi bi-person"></i> Mon profil</a>
+            <a routerLink="/changer-mot-de-passe" (click)="menuUtilisateur.set(false)"><i class="bi bi-key"></i> Changer le mot de passe</a>
+            <div class="separateur"></div>
+            <a class="danger" (click)="deconnexion()"><i class="bi bi-box-arrow-right"></i> Se déconnecter</a>
+          </div>
+        }
+      </div>
+    </header>
+
+    <main class="contenu">
+      <router-outlet />
+    </main>
+
+    <footer class="pied">
+      <div>
+        <strong>{{ (infos$ | async)?.equipeProjet || 'Équipe Projet de Digitalisation des Titres Fonciers Sécurisés' }}</strong>
+        <span>{{ (infos$ | async)?.institution }}</span>
+      </div>
+      <div class="droite">
+        <span>© {{ annee }} République du Burundi – SITFS v{{ (infos$ | async)?.version || '1.0.0' }}</span>
+        <span><i class="bi bi-lock-fill"></i> Connexion sécurisée · session suivie et journalisée</span>
+      </div>
+    </footer>
+  </div>
+</div>

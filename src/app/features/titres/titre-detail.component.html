@@ -1,0 +1,257 @@
+@if (titre(); as t) {
+  <div class="entete">
+    <div>
+      <a routerLink="/titres" class="retour"><i class="bi bi-arrow-left"></i> Titres fonciers</a>
+      <h1>Titre <span class="mono">{{ t.numeroDossier }}</span> <app-statut-badge [statut]="t.statut" [libelle]="t.statutLibelle" /></h1>
+      <p class="doux">{{ t.proprietaires.length ? t.proprietaires[0].nom + " " + (t.proprietaires[0].prenom || "") : "" }} · {{ t.localite }}, {{ t.communeNom }} · Vol. {{ t.volume }} folio {{ t.folio }}</p>
+      <div class="nature-titre" [class.remplacement]="t.nature === 'REMPLACEMENT'">
+        <i class="bi" [class.bi-arrow-repeat]="t.nature === 'REMPLACEMENT'" [class.bi-stars]="t.nature !== 'REMPLACEMENT'"></i>
+        <b>{{ t.natureLibelle }}</b>
+        @if (t.nature === 'REMPLACEMENT') {
+          <span>· remplace le titre{{ t.remplaceNumero ? ' n° ' + t.remplaceNumero : '' }} Vol. {{ t.remplaceVolume }} folio {{ t.remplaceFolio }}
+            @if (t.remplaceDate) { du {{ t.remplaceDate | date: 'dd/MM/yyyy' }} } · {{ t.remplaceEtatLibelle }}</span>
+        }
+      </div>
+    </div>
+    <div class="actions">
+      @if (t.actions.modifier) { <a class="btn" [routerLink]="['/titres', t.id, 'modifier']"><i class="bi bi-pencil"></i> Modifier</a> }
+      @else { <a class="btn" [routerLink]="['/titres', t.id, 'modifier']"><i class="bi bi-layout-split"></i> Indexation (lecture)</a> }
+      <button class="btn" (click)="apercu('ORIGINAL')" [disabled]="occupe()"><i class="bi bi-file-earmark-pdf"></i> Aperçu PDF</button>
+      @if (archive(); as a) {
+        @if (auth.aPermission('ARCHIVE_VIEW')) {
+          <a class="btn archive" [routerLink]="['/archives/dossiers', a.id]" [title]="a.cote + (a.emplacement ? ' – ' + a.emplacement : ' – à classer')">
+            <i class="bi bi-archive-fill"></i> Voir dans l'archive</a>
+        }
+        @if (auth.aPermission('ARCHIVE_VERSER')) { <button class="btn" (click)="ouvrirVersement()" title="Ajouter d'autres documents au dossier d'archive"><i class="bi bi-box-arrow-in-down"></i></button> }
+      } @else if (auth.aPermission('ARCHIVE_VERSER')) {
+        <button class="btn archive" (click)="ouvrirVersement()"><i class="bi bi-archive"></i> Verser à l'archive</button>
+      }
+      @if (t.actions.supprimer) { <button class="btn" (click)="supprimer()"><i class="bi bi-trash"></i></button> }
+    </div>
+  </div>
+
+  <!-- Circuit de validation -->
+  <div class="carte circuit">
+    <div class="etapes">
+      @for (e of etapes; track e.code; let i = $index) {
+        <div class="etape" [class.faite]="i < indexEtape() || t.statut === 'IMPRIME'" [class.courante]="i === indexEtape() && t.statut !== 'REJETE'">
+          <div class="rond"><i class="bi" [class]="'bi-' + e.icone"></i></div>
+          <span>{{ e.libelle }}</span>
+          @if (e.code === 'BROUILLON') { <small>{{ t.creePar }}@if (t.soumisLe) { <br>soumis {{ t.soumisLe | date: 'dd/MM HH:mm' }} }</small> }
+          @if (e.code === 'SOUMIS' && t.verifiePar) { <small>{{ t.verifiePar }}<br>{{ t.verifieLe | date: 'dd/MM HH:mm' }}</small> }
+          @if (e.code === 'VERIFIE' && t.validePar) { <small>{{ t.validePar }}<br>{{ t.valideLe | date: 'dd/MM HH:mm' }}</small> }
+          @if (e.code === 'IMPRIME' && t.imprime) { <small>{{ t.nombreImpressions }} impression(s)<br>{{ t.derniereImpressionLe | date: 'dd/MM HH:mm' }}</small> }
+        </div>
+      }
+    </div>
+    @if (t.statut === 'REJETE') { <div class="message erreur mt"><i class="bi bi-x-octagon"></i><span><strong>Rejeté :</strong> {{ t.motifRejet }}</span></div> }
+
+    <div class="barre-actions">
+      @if (t.actions.soumettre) { <button class="btn primaire" (click)="soumettre()" [disabled]="occupe()"><i class="bi bi-send"></i> Soumettre à la vérification</button> }
+      @if (t.actions.verifier) { <button class="btn succes" (click)="verifier()" [disabled]="occupe()"><i class="bi bi-check2"></i> Marquer comme vérifié</button> }
+      @if (t.actions.valider) { <button class="btn succes" (click)="valider()" [disabled]="occupe()"><i class="bi bi-patch-check"></i> Valider (Conservateur)</button> }
+      @if (t.actions.rejeter) { <button class="btn danger" (click)="rejeter()" [disabled]="occupe()"><i class="bi bi-x-lg"></i> Rejeter</button> }
+    </div>
+
+    <!-- Impression : ORIGINAL (papier sécurisé) et DUPLICATA (papier simple), séparément -->
+    @if (t.statut === 'VALIDE' || t.statut === 'IMPRIME') {
+      <div class="impressions">
+        <div class="exemplaire original" [class.fait]="t.imprime">
+          <div class="ex-entete">
+            <i class="bi bi-shield-lock"></i>
+            <div><b>ORIGINAL</b><small>Papier sécurisé · remis au titulaire</small></div>
+            @if (t.imprime) { <span class="badge succes"><i class="bi bi-check2"></i> Imprimé</span> }
+            @else { <span class="badge">À imprimer</span> }
+          </div>
+          <div class="ex-actions">
+            <button class="btn petit" (click)="apercu('ORIGINAL')" [disabled]="occupe()"><i class="bi bi-eye"></i> Aperçu</button>
+            @if (auth.aPermission('TITRE_PRINT')) {
+              <button class="btn" [class.primaire]="t.actions.imprimer" (click)="imprimer('ORIGINAL')" [disabled]="!t.actions.imprimer || occupe()"
+                      [title]="t.actions.raisonImpressionBloquee || ''">
+                <i class="bi bi-printer"></i> {{ t.actions.reimpressionAutorisee ? 'Réimprimer l\'original (autorisé)' : 'Imprimer l\'original' }}
+              </button>
+            }
+            @if (t.actions.demanderReimpression) {
+              <button class="btn alerte petit" (click)="demanderReimpression('ORIGINAL')"><i class="bi bi-arrow-repeat"></i> Demander une réimpression</button>
+            }
+          </div>
+          @if (t.actions.raisonImpressionBloquee && !t.actions.imprimer) {
+            <small class="ex-raison"><i class="bi bi-lock"></i> {{ t.actions.raisonImpressionBloquee }}</small>
+          }
+        </div>
+
+        <div class="exemplaire duplicata" [class.fait]="t.actions.duplicataImprime">
+          <div class="ex-entete">
+            <i class="bi bi-archive"></i>
+            <div><b>DUPLICATA</b><small>Papier simple · archives de la Conservation</small></div>
+            @if (t.actions.duplicataImprime) { <span class="badge succes"><i class="bi bi-check2"></i> Imprimé</span> }
+            @else { <span class="badge">À imprimer</span> }
+          </div>
+          <div class="ex-actions">
+            <button class="btn petit" (click)="apercu('DUPLICATA')" [disabled]="occupe()"><i class="bi bi-eye"></i> Aperçu</button>
+            @if (auth.aPermission('TITRE_PRINT')) {
+              <button class="btn" [class.primaire]="t.actions.imprimerDuplicata" (click)="imprimer('DUPLICATA')" [disabled]="!t.actions.imprimerDuplicata || occupe()"
+                      [title]="t.actions.raisonDuplicataBloque || ''">
+                <i class="bi bi-printer"></i> {{ t.actions.reimpressionDuplicataAutorisee ? 'Réimprimer le duplicata (autorisé)' : 'Imprimer le duplicata' }}
+              </button>
+            }
+            @if (t.actions.demanderReimpressionDuplicata) {
+              <button class="btn alerte petit" (click)="demanderReimpression('DUPLICATA')"><i class="bi bi-arrow-repeat"></i> Demander une réimpression</button>
+            }
+          </div>
+          @if (t.actions.raisonDuplicataBloque && !t.actions.imprimerDuplicata) {
+            <small class="ex-raison"><i class="bi bi-lock"></i> {{ t.actions.raisonDuplicataBloque }}</small>
+          }
+        </div>
+      </div>
+    }
+  </div>
+
+  <nav class="onglets mt">
+    <button [class.actif]="onglet() === 'apercu'" (click)="changerOnglet('apercu')"><i class="bi bi-eye"></i> Aperçu du titre</button>
+    <button [class.actif]="onglet() === 'documents'" (click)="changerOnglet('documents')"><i class="bi bi-file-earmark-image"></i> Documents scannés</button>
+    <button [class.actif]="onglet() === 'historique'" (click)="changerOnglet('historique')"><i class="bi bi-clock-history"></i> Historique et traçabilité</button>
+  </nav>
+
+  @if (onglet() === 'apercu') {
+    <div class="grille-apercu">
+      <div class="carte feuille">
+        <div class="feuille-entete">
+          <div class="republique">R É P U B L I Q U E &nbsp; D U &nbsp; B U R U N D I</div>
+          <div class="institution">Direction des Titres Fonciers et du Cadastre National</div>
+          <div class="filet"></div>
+          <div class="tf">T I T R E &nbsp; F O N C I E R</div>
+          <div class="type">ORIGINAL</div>
+          <div class="note-exemplaire">Le DUPLICATA (papier simple, archives) a la même présentation et s'imprime séparément.</div>
+        </div>
+        <div class="livre-foncier">
+          <div class="lf-gauche"><b>Livre Foncier</b></div>
+          <div class="lf-commune"><b>Commune de</b><span class="mono">{{ t.communeNom.toUpperCase() }}</span></div>
+        </div>
+        <div class="vol-folio">
+          <span><b>Vol.</b> <span class="mono">{{ t.volume }}</span></span>
+          <span><b>folio</b> <span class="mono">{{ t.folio }}</span></span>
+        </div>
+        @if (textes(); as x) {
+          @for (p of x.paragraphes; track $index) { <p class="para" [class.suite]="p.charAt(0) !== p.charAt(0).toUpperCase()">{{ p }}</p> }
+          <p class="para suite">{{ x.mentionCroquis }}</p>
+          <div class="croquis-bornes">
+            @if (imageCroquis()) { <div class="cadre-croquis"><img [src]="imageCroquis()" alt="Croquis de la parcelle" /></div> }
+            @else { <div class="cadre-croquis vide-croquis">Image du croquis non fournie</div> }
+            <table class="bornes">
+              <thead><tr><th>Borne</th><th>X (m)</th><th>Y (m)</th></tr></thead>
+              <tbody>@for (b of t.bornes; track $index) { <tr><td>{{ b.numero }}</td><td>{{ b.x?.toFixed(2) }}</td><td>{{ b.y?.toFixed(2) }}</td></tr> }</tbody>
+            </table>
+          </div>
+          <p class="petit"><i>Les charges qui grèvent cette propriété sont indiquées au verso.</i></p>
+          <div class="bas">
+            <div class="qr"><div class="qr-case">QR code<br><small>attribué à l'impression</small></div>
+              <div><b>Vérification du titre</b><br><small>N° de série et code<br>attribués à l'impression</small></div></div>
+            <div class="signature">
+              <div>Fait à {{ t.lieuDelivrance.toUpperCase() }},<br>le {{ t.dateDelivranceLettres }}</div>
+              <b>Le Conservateur des Titres Fonciers</b>
+              <small>Signature et sceau</small>
+              <b class="nom">{{ t.conservateurNom }}</b>
+            </div>
+          </div>
+          @if (x.annotation) {
+            <div class="verso"><div class="intertitre">Charges grevant la propriété et autres annotations</div>
+              <p class="gras">Annotation du titre foncier électronique sécurisé</p><p class="para">{{ x.annotation }}</p></div>
+          }
+        } @else { <div class="chargement"><div class="spinner"></div></div> }
+      </div>
+      <div class="pile">
+        @if (alertesCroquis().length) {
+          <div class="carte">
+            <div class="carte-titre"><i class="bi bi-exclamation-triangle"></i> Contrôles</div>
+            @for (a of alertesCroquis(); track a) { <div class="message alerte"><i class="bi bi-exclamation-triangle"></i><span>{{ a }}</span></div> }
+          </div>
+        }
+        <div class="carte">
+          <div class="carte-titre"><i class="bi bi-info-circle"></i> Informations</div>
+          <dl class="definitions">
+            <dt>Superficie</dt><dd>{{ t.superficieRetenueM2 | number: '1.2-2' }} m² — {{ t.superficieChiffres }}</dd>
+            <dt>N° cadastral</dt><dd>{{ t.numeroCadastral || '—' }}</dd>
+            <dt>PV de bornage</dt><dd>n° {{ t.numeroPv }} du {{ t.datePv | date: 'dd/MM/yyyy' }}</dd>
+            <dt>Bornes</dt><dd>{{ t.bornes.length }} sommets</dd>
+            <dt>Quittance</dt><dd>{{ t.quittanceNumero || '—' }}</dd>
+            <dt>Indexé par</dt><dd>{{ t.creePar }} le {{ t.creeLe | date: 'dd/MM/yyyy HH:mm' }}</dd>
+            <dt>Modifié par</dt><dd>{{ t.modifiePar || '—' }} {{ t.modifieLe ? 'le ' + (t.modifieLe | date: 'dd/MM/yyyy HH:mm') : '' }}</dd>
+            @if (t.observations) { <dt>Observations</dt><dd>{{ t.observations }}</dd> }
+          </dl>
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (onglet() === 'documents') {
+    <div class="carte documents">
+      <app-visionneuse [titreId]="t.id" disposition="large" [nature]="t.nature" [etatAncien]="t.remplaceEtat ?? null"
+                       [peutTeleverser]="auth.aPermission('DOCUMENT_UPLOAD')" [peutSupprimer]="auth.aPermission('DOCUMENT_DELETE')" />
+    </div>
+  }
+
+  @if (onglet() === 'historique') {
+    @if (historique(); as h) {
+      <div class="grille g2">
+        <div class="carte">
+          <div class="carte-titre"><i class="bi bi-clock-history"></i> Journal des actions</div>
+          <div class="chronologie">
+            @for (a of h.audit; track a.id) {
+              <div class="evenement">
+                <div class="point"></div>
+                <div>
+                  <div class="ligne"><span class="badge info">{{ a.action | actionLibelle }}</span><small>{{ a.dateAction | date: 'dd/MM/yyyy HH:mm:ss' }}</small></div>
+                  <div>{{ a.description }}</div>
+                  <small>par <b>{{ a.username }}</b> · IP {{ a.adresseIp || '—' }}</small>
+                </div>
+              </div>
+            } @empty { <div class="vide">Aucune action</div> }
+          </div>
+        </div>
+        <div class="pile">
+          <div class="carte">
+            <div class="carte-titre"><i class="bi bi-printer"></i> Impressions</div>
+            <table class="tableau compact">
+              <thead><tr><th>N° de série</th><th>Exemplaire</th><th>Type</th><th>Par</th><th>Date</th><th>Valide</th></tr></thead>
+              <tbody>
+                @for (i of h.impressions; track i.id) {
+                  <tr><td class="mono">{{ i.numeroSerie }}</td>
+                    <td><span class="badge" [class.info]="i.exemplaire === 'ORIGINAL'">{{ i.exemplaire === 'DUPLICATA' ? 'Duplicata (archives)' : 'Original (titulaire)' }}</span></td>
+                    <td>{{ i.typeImpression === 'ORIGINALE' ? 'Première' : 'Réimpression' }}</td>
+                    <td>{{ i.imprimePar }}</td><td>{{ i.imprimeLe | date: 'dd/MM/yyyy HH:mm' }}</td>
+                    <td>@if (i.valide) { <span class="badge succes">Valide</span> } @else { <span class="badge danger">Remplacée</span> }</td></tr>
+                } @empty { <tr><td colspan="6" class="doux centre">Jamais imprimé</td></tr> }
+              </tbody>
+            </table>
+          </div>
+          <div class="carte">
+            <div class="carte-titre"><i class="bi bi-arrow-repeat"></i> Demandes de réimpression</div>
+            @for (d of h.demandes; track d.id) {
+              <div class="demande">
+                <div class="ligne entre"><strong>Demande n° {{ d.id }} – {{ d.exemplaire === 'DUPLICATA' ? 'duplicata' : 'original' }}</strong><span class="badge" [class.alerte]="d.statut === 'EN_ATTENTE'"
+                  [class.succes]="d.statut === 'APPROUVEE' || d.statut === 'UTILISEE'" [class.danger]="d.statut === 'REJETEE'">{{ d.statut }}</span></div>
+                <div>Motif : {{ d.motif }}</div>
+                <small>par {{ d.demandeur }} le {{ d.dateDemande | date: 'dd/MM/yyyy HH:mm' }}
+                  @if (d.traitePar) { · traitée par {{ d.traitePar }} {{ d.commentaire ? '(' + d.commentaire + ')' : '' }} }</small>
+              </div>
+            } @empty { <div class="doux">Aucune demande</div> }
+          </div>
+        </div>
+      </div>
+    } @else { <div class="chargement"><div class="spinner"></div></div> }
+  }
+} @else {
+  <div class="chargement"><div class="spinner"></div></div>
+}
+
+@if (pdf()) {
+  <app-apercu-pdf [pdf]="pdf()" [titre]="pdfTitre()" [imprimable]="pdfImprimable()" [avertissement]="pdfAvertissement()"
+                  pied="Papier A4 – recto-verso, taille réelle (100 %). Le calage se règle dans Paramétrage > Paramètres et impression." (fermer)="fermerPdf()" />
+}
+
+@if (versement()) {
+  <app-selection-documents [documents]="documentsAVerser()" titre="Verser à l'archive"
+    [explication]="archive() ? 'Le dossier ' + archive()!.cote + ' existe déjà dans l\'archive : choisissez les documents à y ajouter.' : 'Un dossier « ' + intituleArchive() + ' » sera créé dans l\'archive. Choisissez les documents à y mettre, ou tout le dossier ; vous pourrez corriger ensuite.'"
+    [dejaTout]="!!archive()" [occupe]="occupe()" (valider)="verser($event)" (annuler)="versement.set(false)" />
+}

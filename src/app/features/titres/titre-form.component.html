@@ -1,0 +1,422 @@
+<div class="entete">
+  <div>
+    <a routerLink="/titres" class="retour"><i class="bi bi-arrow-left"></i> Titres fonciers</a>
+    <h1>
+      @if (titre(); as t) { Indexation du titre <span class="mono">{{ t.numeroDossier }}</span> }
+      @else { Nouvelle indexation }
+    </h1>
+    @if (titre(); as t) {
+      <div class="ligne">
+        <app-statut-badge [statut]="t.statut" [libelle]="t.statutLibelle" />
+        <small>Indexé par {{ t.creePar }} · dernière modification par {{ t.modifiePar || t.creePar }}</small>
+      </div>
+    }
+  </div>
+  <div class="ligne">
+    @if (titre(); as t) { <a class="btn" [routerLink]="['/titres', t.id]"><i class="bi bi-eye"></i> Fiche et impression</a> }
+    @if (!lectureSeule()) {
+      <button class="btn primaire" (click)="enregistrer()" [disabled]="enregistrement()">
+        <i class="bi bi-save"></i> {{ estNouveau() ? 'Enregistrer le brouillon' : 'Enregistrer' }}
+      </button>
+    }
+  </div>
+</div>
+
+@if (lectureSeule()) {
+  <div class="message info"><i class="bi bi-lock"></i>
+    <span>Ce titre n'est plus modifiable dans son état actuel ({{ titre()?.statutLibelle }}). Il est affiché en lecture seule.</span></div>
+}
+@if (titre()?.motifRejet && titre()?.statut === 'REJETE') {
+  <div class="message erreur"><i class="bi bi-x-octagon"></i><span><strong>Titre rejeté :</strong> {{ titre()?.motifRejet }}</span></div>
+}
+
+<div class="espace-travail">
+  <!-- ================= Document scanné ================= -->
+  <section class="carte colonne-doc">
+    <div class="carte-titre"><i class="bi bi-folder2-open"></i> Documents scannés du dossier</div>
+    <app-visionneuse [titreId]="titre()?.id ?? null" [peutTeleverser]="auth.aPermission('DOCUMENT_UPLOAD') && !lectureSeule()"
+                     [peutSupprimer]="auth.aPermission('DOCUMENT_DELETE')"
+                     [nature]="$any(natureCourante)" [etatAncien]="$any(etatAncienCourant)"
+                     [signalerManquantes]="tentative()" (typesPresents)="majPieces()" />
+  </section>
+
+  <!-- ================= Formulaire ================= -->
+  <section class="carte colonne-form" [formGroup]="form">
+    <nav class="onglets">
+      <button [class.actif]="onglet() === 'livre'" (click)="onglet.set('livre')"><i class="bi bi-book"></i> Livre foncier @if (ongletEnErreur('livre')) { <span class="pastille">!</span> }</button>
+      <button [class.actif]="onglet() === 'proprietaires'" (click)="onglet.set('proprietaires')"><i class="bi bi-person"></i> Propriétaire @if (ongletEnErreur('proprietaires')) { <span class="pastille">!</span> }</button>
+      <button [class.actif]="onglet() === 'acte'" (click)="onglet.set('acte')"><i class="bi bi-file-text"></i> Acte d'origine @if (ongletEnErreur('acte')) { <span class="pastille">!</span> }</button>
+      <button [class.actif]="onglet() === 'immeuble'" (click)="onglet.set('immeuble')"><i class="bi bi-house"></i> Immeuble @if (ongletEnErreur('immeuble')) { <span class="pastille">!</span> }</button>
+      <button [class.actif]="onglet() === 'bornes'" (click)="onglet.set('bornes')"><i class="bi bi-bounding-box-circles"></i> Bornes &amp; croquis
+        @if (croquis()?.erreurs?.length || ongletEnErreur('bornes')) { <span class="pastille">!</span> }</button>
+      <button [class.actif]="onglet() === 'delivrance'" (click)="onglet.set('delivrance')"><i class="bi bi-pen"></i> Délivrance &amp; verso @if (ongletEnErreur('delivrance')) { <span class="pastille">!</span> }</button>
+    </nav>
+
+    <!-- ---------- Livre foncier ---------- -->
+    @if (onglet() === 'livre') {
+      <!-- Situation du requérant -->
+      <h3 class="sans-marge"><i class="bi bi-person-check"></i> Situation du requérant <span class="requis">*</span></h3>
+      <div class="natures" [class.invalide]="form.get('nature')!.invalid && form.get('nature')!.touched">
+        @for (n of natures; track n.code) {
+          <button type="button" class="nature" [class.choisie]="natureCourante === n.code" [disabled]="lectureSeule()" (click)="choisirNature(n.code)">
+            <i class="bi" [class]="'bi ' + n.icone"></i>
+            <span><b>{{ n.libelle }}</b><small>{{ n.description }}</small></span>
+            <i class="bi coche" [class.bi-check-circle-fill]="natureCourante === n.code" [class.bi-circle]="natureCourante !== n.code"></i>
+          </button>
+        }
+      </div>
+      @if (form.get('nature')!.invalid && form.get('nature')!.touched) { <small class="texte-erreur">Choisissez la situation du requérant.</small> }
+
+      @if (natureCourante === 'REMPLACEMENT') {
+        <div class="ancien-titre">
+          <div class="ligne entre">
+            <h3 class="sans-marge"><i class="bi bi-journal-x"></i> Ancien titre à remplacer</h3>
+            @if (!lectureSeule()) {
+              <button type="button" class="btn petit" (click)="reprendreVolumeFolio()" title="Reprendre le Vol. et le folio de l'inscription ci-dessous">
+                <i class="bi bi-arrow-down-up"></i> Même Vol. / folio que l'inscription</button>
+            }
+          </div>
+          <div class="grille g4">
+            <div class="champ"><label>N° de l'ancien titre</label><input formControlName="remplaceNumero" class="mono" placeholder="facultatif" /></div>
+            <div class="champ"><label>Volume <span class="requis">*</span></label><input formControlName="remplaceVolume" class="mono" placeholder="ex. E DXLVI" /></div>
+            <div class="champ"><label>Folio <span class="requis">*</span></label><input formControlName="remplaceFolio" class="mono" placeholder="ex. 176" /></div>
+            <div class="champ"><label>Délivré le</label><input type="date" formControlName="remplaceDate" /></div>
+            <div class="champ span2">
+              <label>État de l'ancien titre <span class="requis">*</span></label>
+              <select formControlName="remplaceEtat">
+                <option [ngValue]="null">— Choisir —</option>
+                @for (e of etatsAncien; track e.code) { <option [ngValue]="e.code">{{ e.libelle }}</option> }
+              </select>
+            </div>
+          </div>
+          <p class="aide"><i class="bi bi-info-circle"></i> Le titre sécurisé portera la mention « remplace le titre foncier inscrit au Vol. … folio … , lequel est annulé ».
+            Pièce à scanner : {{ etatAncienCourant === 'PERDU' ? 'la déclaration de perte' : 'l\'ancien titre' }}.</p>
+        </div>
+      } @else if (natureCourante === 'PREMIERE_DELIVRANCE') {
+        <p class="aide"><i class="bi bi-info-circle"></i> Pièces à scanner : le PV d'arpentage et de bornage et l'acte d'origine (attestation ou contrat).</p>
+      }
+
+      <h3><i class="bi bi-book"></i> Inscription au livre foncier</h3>
+      <div class="grille g3">
+        <div class="champ">
+          <label>Commune <span class="requis">*</span></label>
+          <select formControlName="communeId">
+            <option [ngValue]="null">— Choisir —</option>
+            @for (c of communes(); track c.id) { <option [ngValue]="c.id">{{ c.nom }} ({{ c.provinceNom }})</option> }
+          </select>
+        </div>
+        <div class="champ"><label>Zone</label><input formControlName="zone" /></div>
+        <div class="champ span2"><label>Localité / lieu-dit <span class="requis">*</span></label><input formControlName="localite" placeholder="ex. Kizingwe-Bibare" /></div>
+        <div class="champ"><label>N° cadastral</label><input formControlName="numeroCadastral" placeholder="ex. 01/23271" /></div>
+        <div class="champ"><label>Volume <span class="requis">*</span></label><input formControlName="volume" class="mono" placeholder="ex. E DXLVI" /></div>
+        <div class="champ"><label>Folio <span class="requis">*</span></label><input formControlName="folio" class="mono" placeholder="ex. 176" /></div>
+      </div>
+    }
+
+    <!-- ---------- Propriétaires ---------- -->
+    @if (onglet() === 'proprietaires') {
+      <div formArrayName="proprietaires" class="pile">
+        @for (g of proprietaires.controls; track g; let i = $index) {
+          <div class="bloc" [formGroupName]="i">
+            <div class="ligne entre">
+              <strong>{{ i === 0 ? 'Propriétaire' : 'Co-propriétaire ' + (i + 1) }}</strong>
+              @if (proprietaires.length > 1 && !lectureSeule()) {
+                <button class="btn petit lien" (click)="retirerProprietaire(i)"><i class="bi bi-trash"></i> Retirer</button>
+              }
+            </div>
+            <div class="grille g4">
+              <div class="champ">
+                <label>Civilité <span class="requis">*</span></label>
+                <select formControlName="civilite">
+                  <option value="MONSIEUR">Monsieur</option><option value="MADAME">Madame</option>
+                  <option value="MADEMOISELLE">Mademoiselle</option><option value="PERSONNE_MORALE">Personne morale</option>
+                </select>
+              </div>
+              <div class="champ"><label>Nom <span class="requis">*</span></label><input formControlName="nom" class="majuscules" /></div>
+              <div class="champ span2"><label>Prénom(s)</label><input formControlName="prenom" /></div>
+              <div class="champ span2"><label>Nom du père</label><input formControlName="nomPere" class="majuscules" /></div>
+              <div class="champ span2"><label>Nom de la mère</label><input formControlName="nomMere" class="majuscules" /></div>
+              <div class="champ">
+                <label>Pièce</label>
+                <select formControlName="typePiece"><option>CNI</option><option>Passeport</option><option>RCCM</option><option>NIF</option></select>
+              </div>
+              <div class="champ"><label>Numéro</label><input formControlName="numeroPiece" class="mono" placeholder="1505/208.372" /></div>
+              <div class="champ span2"><label>Délivrée à</label><input formControlName="lieuDelivrancePiece" /></div>
+            </div>
+            <div class="apercu-texte"><i class="bi bi-eye"></i> {{ ligneProprietaire(g) }}</div>
+          </div>
+        }
+      </div>
+      @if (!lectureSeule()) {
+        <button class="btn mt" (click)="ajouterProprietaire()"><i class="bi bi-person-plus"></i> Ajouter un co-propriétaire</button>
+      }
+    }
+
+    <!-- ---------- Acte d'origine ---------- -->
+    @if (onglet() === 'acte') {
+      <div class="grille g2">
+        <div class="champ span2">
+          <label>Type d'acte d'origine <span class="requis">*</span></label>
+          <select formControlName="typeActe">
+            @for (a of actes(); track a.code) { <option [value]="a.code">{{ a.libelle }}</option> }
+          </select>
+          <span class="aide">Le paragraphe imprimé suit le modèle choisi (modifiable dans « Textes fixes du titre »).</span>
+        </div>
+
+        @if (typeActe === 'ACTE_LIBRE') {
+          <div class="champ span2">
+            <label>Texte de l'acte <span class="requis">*</span></label>
+            <textarea rows="5" formControlName="texteActeLibre" placeholder="est enregistré comme étant en vertu de ..."></textarea>
+          </div>
+        } @else {
+          @if (typeActe === 'ACTE_VENTE') {
+            <div class="champ"><label>Volume de l'ancien titre</label><input formControlName="ancienTitreVolume" class="mono" placeholder="E.DXXXII" /></div>
+            <div class="champ"><label>Folio de l'ancien titre</label><input formControlName="ancienTitreFolio" class="mono" /></div>
+            <div class="champ span2"><label>Notaire à</label><input formControlName="notaireLieu" placeholder="Bujumbura" /></div>
+          }
+          <div class="champ">
+            <label>{{ typeActe === 'ACTE_VENTE' ? 'Date du contrat de vente' : 'Date de délivrance de l\'attestation' }}</label>
+            <input type="date" formControlName="acteDate" />
+            <div class="lettres"><i class="bi bi-type"></i>{{ lettres('acteDate') || '—' }}</div>
+          </div>
+          @if (typeActe !== 'ACTE_VENTE') {
+            <div class="champ">
+              <label>Délivrée par</label>
+              <input formControlName="acteAutorite" list="autorites" />
+              <datalist id="autorites">@for (a of autorites; track a) { <option [value]="a"></option> }</datalist>
+            </div>
+          }
+          <div class="champ">
+            <label>Date de réception au Registre-Journal</label>
+            <input type="date" formControlName="dateReception" />
+            <div class="lettres"><i class="bi bi-type"></i>{{ lettres('dateReception') || '—' }}</div>
+          </div>
+          <div class="grille g2">
+            <div class="champ"><label>N° d'ordre général</label><input formControlName="ordreGeneral" class="mono" placeholder="11523/2025" /></div>
+            <div class="champ"><label>N° d'ordre spécial</label><input formControlName="ordreSpecial" class="mono" placeholder="A.23.975" /></div>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- ---------- Immeuble ---------- -->
+    @if (onglet() === 'immeuble') {
+      <div class="grille g2">
+        <div class="champ">
+          <label>Usage de la parcelle <span class="requis">*</span></label>
+          <input formControlName="usageParcelle" list="usages" />
+          <datalist id="usages">@for (u of usages; track u) { <option [value]="u"></option> }</datalist>
+        </div>
+        <div class="champ ligne fin">
+          <button class="btn" (click)="appliquerContiguites()" [disabled]="!croquis() || lectureSeule()"
+                  title="Utilise les voisins saisis sur chaque côté dans l'onglet Bornes">
+            <i class="bi bi-magic"></i> Pré-remplir depuis les bornes</button>
+        </div>
+        <datalist id="voisins">@for (v of voisinsTypes; track v) { <option [value]="v"></option> }</datalist>
+        <div class="champ"><label>Contiguë au Nord à</label><input formControlName="contiguNord" list="voisins" /></div>
+        <div class="champ"><label>Contiguë à l'Est à</label><input formControlName="contiguEst" list="voisins" /></div>
+        <div class="champ"><label>Contiguë au Sud à</label><input formControlName="contiguSud" list="voisins" /></div>
+        <div class="champ"><label>Contiguë à l'Ouest à</label><input formControlName="contiguOuest" list="voisins" /></div>
+        <div class="champ span2">
+          <label>Phrase imprimée</label>
+          <div class="apercu-texte"><i class="bi bi-eye"></i> {{ contiguite() || '— renseignez au moins une direction —' }}</div>
+        </div>
+        <div class="champ span2">
+          <label>Remplacer par un texte libre (facultatif)</label>
+          <textarea rows="2" formControlName="texteContiguite" placeholder="ex. contiguë au Nord-Ouest à des chemins publics, à l'Est et au Sud à des parcelles non enregistrées"></textarea>
+        </div>
+        <div class="champ span2">
+          <label>Constructions érigées le jour du mesurage</label>
+          <textarea rows="2" formControlName="descriptionConstructions"
+                    placeholder="Vide = « Aucune construction n'y était érigée ». Ex. : Une maison principale et deux annexes construites en matériaux durables à usage résidentiel y étaient érigées"></textarea>
+          <span class="aide">Le texte « le jour du mesurage officiel » est ajouté automatiquement.</span>
+        </div>
+      </div>
+    }
+
+    <!-- ---------- Bornes & croquis ---------- -->
+    @if (onglet() === 'bornes') {
+      <div class="grille g4">
+        <div class="champ"><label>N° du PV <span class="requis">*</span></label><input formControlName="numeroPv" class="mono" placeholder="93.838" /></div>
+        <div class="champ">
+          <label>Date du PV <span class="requis">*</span></label><input type="date" formControlName="datePv" />
+        </div>
+        <div class="champ span2"><label>Géomètre</label><input formControlName="geometre" /></div>
+        <div class="champ span4"><div class="lettres"><i class="bi bi-type"></i>Dressé le {{ lettres('datePv') || '—' }}</div></div>
+      </div>
+
+      <div class="ligne entre mt">
+        <h3 class="sans-marge"><i class="bi bi-geo"></i> Coordonnées des bornes (UTM, mètres)</h3>
+        @if (!lectureSeule()) {
+          <div class="ligne">
+            <button class="btn petit" (click)="collerOuvert.set(true)"><i class="bi bi-clipboard"></i> Coller depuis Excel / QGIS</button>
+            <button class="btn petit" (click)="renumeroter()"><i class="bi bi-123"></i> Renuméroter</button>
+            <button class="btn petit primaire" (click)="ajouterBorne()"><i class="bi bi-plus"></i> Ajouter une borne</button>
+          </div>
+        }
+      </div>
+      <p class="aide">Saisissez les sommets dans l'ordre du périmètre. Le « voisin » est celui du côté qui va de cette borne à la suivante.</p>
+      <div class="tableau-conteneur">
+        <table class="tableau compact" formArrayName="bornes">
+          <thead><tr><th>N°</th><th>X (Est)</th><th>Y (Nord)</th><th>Long. PV</th><th>Angle PV</th><th>Voisin du côté → suivant</th><th></th></tr></thead>
+          <tbody>
+            @for (g of bornes.controls; track g; let i = $index) {
+              <tr [formGroupName]="i">
+                <td class="c-num"><input formControlName="numero" class="mono" /></td>
+                <td class="c-coord"><input formControlName="x" class="mono" inputmode="decimal" placeholder="761057.54" /></td>
+                <td class="c-coord"><input formControlName="y" class="mono" inputmode="decimal" placeholder="9618074.23" /></td>
+                <td class="c-court"><input formControlName="longueurDeclaree" class="mono" inputmode="decimal" /></td>
+                <td class="c-court"><input formControlName="angleDeclareGrades" class="mono" inputmode="decimal" /></td>
+                <td><input formControlName="voisin" placeholder="4564/N, Chemin public..." /></td>
+                <td class="actions-ligne">
+                  @if (!lectureSeule()) {
+                    <button class="btn icone lien" (click)="deplacerBorne(i, -1)" title="Monter"><i class="bi bi-arrow-up"></i></button>
+                    <button class="btn icone lien" (click)="deplacerBorne(i, 1)" title="Descendre"><i class="bi bi-arrow-down"></i></button>
+                    <button class="btn icone lien" (click)="ajouterBorne(undefined, i + 1)" title="Insérer après"><i class="bi bi-plus-circle"></i></button>
+                    <button class="btn icone lien" (click)="retirerBorne(i)" title="Supprimer"><i class="bi bi-x-circle"></i></button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grille g4 mt">
+        <div class="champ">
+          <label>Échelle (mentionnée sur le titre)</label>
+          <select formControlName="echelleCroquis">
+            <option [ngValue]="null">Non indiquée</option>
+            @for (e of echelles; track e) { <option [ngValue]="e">1/{{ e }}</option> }
+          </select>
+        </div>
+        <div class="champ">
+          <label>Superficie retenue (m²)</label>
+          <input formControlName="superficieOfficielleM2" inputmode="decimal" placeholder="Vide = superficie calculée" />
+        </div>
+      </div>
+
+      <!-- Image du croquis : choisie dans le répertoire (plus de dessin automatique) -->
+      <div class="ligne entre mt">
+        <h3 class="sans-marge"><i class="bi bi-image"></i> Image du croquis <span class="requis">*</span></h3>
+        @if (!lectureSeule()) {
+          <div class="ligne">
+            <label class="btn petit primaire" [class.desactive]="enregistrement()">
+              <i class="bi bi-folder2-open"></i> {{ imageManquante() ? 'Choisir l\'image' : 'Remplacer l\'image' }}
+              <input type="file" hidden accept=".png,.jpg,.jpeg,.tif,.tiff,.pdf,image/*,application/pdf"
+                     (change)="choisirImage($event)" [disabled]="enregistrement()" />
+            </label>
+            @if (!imageManquante()) {
+              <button class="btn petit" (click)="retirerImage()"><i class="bi bi-trash"></i> {{ fichierCroquis() ? 'Annuler' : 'Retirer' }}</button>
+            }
+          </div>
+        }
+      </div>
+      <p class="aide">Formats : JPEG, PNG, TIFF ou PDF (1re page). L'image est imprimée telle quelle dans le cadre du croquis, à côté du tableau des bornes.</p>
+      <div class="croquis-zone">
+        <div class="dessin" [class.manquante]="tentative() && imageManquante()">
+          @if (imageCroquis()) {
+            <div class="cadre-image"><img [src]="imageCroquis()" alt="Croquis de la parcelle" /></div>
+          } @else if (fichierCroquis()) {
+            <div class="vide"><i class="bi bi-file-earmark-image"></i>Aperçu indisponible pour ce format (TIFF/PDF) : l'image sera convertie à l'enregistrement.</div>
+          } @else {
+            <div class="vide"><i class="bi bi-image"></i>Aucune image de croquis. Cliquez sur « Choisir l'image ».</div>
+          }
+          @if (fichierCroquis(); as f) {
+            <small class="aide"><i class="bi bi-clock"></i> {{ f.name }} : sera enregistrée avec le titre (bouton « Enregistrer »).</small>
+          } @else if (titre()?.croquisImageNom) {
+            <small class="aide">{{ titre()!.croquisImageNom }}</small>
+          }
+          @if (tentative() && imageManquante()) { <small class="erreur">L'image du croquis est obligatoire.</small> }
+        </div>
+        <div class="resultats">
+          @if (croquis(); as c) {
+            @for (e of c.erreurs; track e) { <div class="message erreur"><i class="bi bi-x-circle"></i><span>{{ e }}</span></div> }
+            @for (a of c.alertes; track a) { <div class="message alerte"><i class="bi bi-exclamation-triangle"></i><span>{{ a }}</span></div> }
+            @if (c.valide && c.alertes.length === 0) { <div class="message succes"><i class="bi bi-check-circle"></i><span>Coordonnées cohérentes.</span></div> }
+            <dl class="definitions">
+              <dt>Superficie calculée</dt><dd>{{ c.superficieM2 | number: '1.2-2' }} m²</dd>
+              <dt>Superficie (titre)</dt><dd>{{ c.superficieLettres }} ({{ c.superficieChiffres }})</dd>
+              <dt>Périmètre</dt><dd>{{ c.perimetreM | number: '1.2-2' }} m</dd>
+            </dl>
+            <table class="tableau compact mt-s">
+              <thead><tr><th>Côté</th><th class="droite">Calculé</th><th class="droite">PV</th><th class="droite">Gisement</th></tr></thead>
+              <tbody>
+                @for (k of c.cotes; track $index) {
+                  <tr [class.ecart]="k.alerte">
+                    <td>{{ k.de }}–{{ k.a }}</td>
+                    <td class="droite mono">{{ k.longueur | number: '1.2-2' }}</td>
+                    <td class="droite mono">{{ k.longueurDeclaree !== null ? (k.longueurDeclaree | number: '1.2-2') : '—' }}</td>
+                    <td class="droite mono">{{ k.gisementGrades | number: '1.2-2' }} gr</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <table class="tableau compact mt-s">
+              <thead><tr><th>Sommet</th><th class="droite">Angle calculé</th><th class="droite">Angle PV</th></tr></thead>
+              <tbody>
+                @for (s of c.sommets; track $index) {
+                  <tr><td>{{ s.numero }}</td><td class="droite mono">{{ s.angleGrades | number: '1.2-2' }} gr</td>
+                    <td class="droite mono">{{ s.angleDeclare !== null ? (s.angleDeclare | number: '1.2-2') + ' gr' : '—' }}</td></tr>
+                }
+              </tbody>
+            </table>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- ---------- Délivrance & verso ---------- -->
+    @if (onglet() === 'delivrance') {
+      <div class="grille g3">
+        <div class="champ"><label>Délivré à <span class="requis">*</span></label><input formControlName="lieuDelivrance" class="majuscules" /></div>
+        <div class="champ"><label>Date de délivrance <span class="requis">*</span></label><input type="date" formControlName="dateDelivrance" /></div>
+        <div class="champ"><label>Conservateur des Titres fonciers</label><input formControlName="conservateurNom" /></div>
+        <div class="champ span3">
+          <div class="lettres grand"><i class="bi bi-type"></i>
+            Délivré à {{ (form.get('lieuDelivrance')?.value || '……').toUpperCase() }}, le {{ delivranceJourMois() || '……' }} — Deux mille {{ delivranceAnnee() || '……' }}</div>
+        </div>
+      </div>
+      <div class="separateur"></div>
+      <h3><i class="bi bi-file-earmark-break"></i> Verso : charges et annotations</h3>
+      <label class="case mb"><input type="checkbox" formControlName="inclureAnnotation" /> Imprimer l'annotation du titre sécurisé (ordonnance, quittance)</label>
+      @if (form.get('inclureAnnotation')?.value) {
+        <div class="grille g2">
+          <div class="champ"><label>N° de quittance</label><input formControlName="quittanceNumero" class="mono" placeholder="010444380" /></div>
+          <div class="champ">
+            <label>Date de la quittance</label><input type="date" formControlName="quittanceDate" />
+            <div class="lettres"><i class="bi bi-type"></i>{{ lettres('quittanceDate') || '—' }}</div>
+          </div>
+        </div>
+      }
+      <div class="champ mt">
+        <label>Autres charges / annotations (séparez les paragraphes par une ligne vide)</label>
+        <textarea rows="4" formControlName="annotationsSupplementaires"></textarea>
+      </div>
+      <div class="champ mt">
+        <label>Observations internes (non imprimées)</label>
+        <textarea rows="3" formControlName="observations"></textarea>
+      </div>
+    }
+  </section>
+</div>
+
+<!-- ================= Collage depuis Excel ================= -->
+@if (collerOuvert()) {
+  <div class="voile">
+    <div class="modale large">
+      <div class="modale-entete"><h2><i class="bi bi-clipboard"></i> Coller les coordonnées</h2>
+        <button class="btn icone lien" (click)="collerOuvert.set(false)"><i class="bi bi-x-lg"></i></button></div>
+      <div class="modale-corps">
+        <p>Collez une ligne par borne : <span class="mono">numéro  X  Y  [longueur]  [voisin]</span> (séparateurs : tabulation, point-virgule ou espaces ; la virgule décimale est acceptée).</p>
+        <textarea rows="10" class="mono" [(ngModel)]="texteColle" [ngModelOptions]="{ standalone: true }"
+                  placeholder="1	761057.54	9618074.23	19.79	4564/N&#10;2	761076.56	9618068.77	17.31	4588/N&#10;3	761071.82	9618052.12	16.69	4566/N&#10;4	761052.30	9618054.72	20.20	Chemin public"></textarea>
+        <div class="message alerte mt"><i class="bi bi-exclamation-triangle"></i><span>Les bornes actuelles seront remplacées.</span></div>
+      </div>
+      <div class="modale-pied">
+        <button class="btn" (click)="collerOuvert.set(false)">Annuler</button>
+        <button class="btn primaire" (click)="importerCollage()"><i class="bi bi-check2"></i> Importer</button>
+      </div>
+    </div>
+  </div>
+}
