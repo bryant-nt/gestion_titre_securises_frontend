@@ -56,7 +56,7 @@ import { APermissionDirective } from '../../shared/directives/a-permission.direc
       <div class="tableau-conteneur">
         <table class="tableau">
           <thead><tr>
-            <th>Dossier</th><th>Situation</th><th>Propriétaire</th><th>Commune / Localité</th><th>Vol. / Folio</th><th>N° cadastral</th>
+            <th>Dossier</th><th>Situation</th><th>Propriétaire</th><th>Commune / Localité</th><th>Vol. / Folio</th><th>N° d'ordre<br><small>général · spécial</small></th><th>N° cadastral</th>
             <th class="droite">Superficie</th><th>Statut</th><th>Indexé par</th><th></th>
           </tr></thead>
           <tbody>
@@ -67,7 +67,9 @@ import { APermissionDirective } from '../../shared/directives/a-permission.direc
                   {{ t.nature === 'REMPLACEMENT' ? 'Remplacement' : '1re délivrance' }}</span></td>
                 <td>{{ t.proprietaire }}</td>
                 <td>{{ t.communeNom }}<br /><small>{{ t.localite }}</small></td>
-                <td>{{ t.volume }} / {{ t.folio }}</td>
+                <td><a class="lien-volume" [routerLink]="['/titres/livre']" [queryParams]="{ volume: t.volume, folio: t.folio }" (click)="$event.stopPropagation()"
+                       title="Voir tous les folios de ce volume">{{ t.volume }} / {{ t.folio }}</a></td>
+                <td class="mono">{{ t.ordreGeneral || '—' }} · {{ t.ordreSpecial || '—' }}</td>
                 <td>{{ t.numeroCadastral || '—' }}</td>
                 <td class="droite">{{ t.superficieM2 | number: '1.2-2' }} m²</td>
                 <td><app-statut-badge [statut]="t.statut" [libelle]="t.statutLibelle" />
@@ -76,7 +78,7 @@ import { APermissionDirective } from '../../shared/directives/a-permission.direc
                 <td><i class="bi bi-chevron-right doux"></i></td>
               </tr>
             } @empty {
-              <tr><td colspan="10"><div class="vide"><i class="bi bi-inbox"></i>Aucun titre trouvé</div></td></tr>
+              <tr><td colspan="11"><div class="vide"><i class="bi bi-inbox"></i>Aucun titre trouvé</div></td></tr>
             }
           </tbody>
         </table>

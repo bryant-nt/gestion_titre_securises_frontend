@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   CroquisApercu, DemandeReimpression, DocumentScanne, Historique, MessageResponse, Page, TextesApercu, Titre,
-  TitreListItem, TitreRequest
+  TitreListItem, TitreRequest, VolumeDetail, VolumeResume
 } from '../models/api.models';
 
 @Injectable({ providedIn: 'root' })
@@ -26,6 +26,8 @@ export class TitreService {
   prochainFolio(): Observable<{ volume: string; folio: string; foliosParVolume: number; configure: boolean }> {
     return this.http.get<{ volume: string; folio: string; foliosParVolume: number; configure: boolean }>(`${this.api}/titres/livre/prochain`);
   }
+  volumes(): Observable<VolumeResume[]> { return this.http.get<VolumeResume[]>(`${this.api}/titres/livre/volumes`); }
+  volume(volume: string): Observable<VolumeDetail> { return this.http.get<VolumeDetail>(`${this.api}/titres/livre/volume`, { params: { volume } }); }
   obtenir(id: number): Observable<Titre> { return this.http.get<Titre>(`${this.api}/titres/${id}`); }
   creer(t: TitreRequest): Observable<Titre> { return this.http.post<Titre>(`${this.api}/titres`, t); }
   modifier(id: number, t: TitreRequest): Observable<Titre> { return this.http.put<Titre>(`${this.api}/titres/${id}`, t); }

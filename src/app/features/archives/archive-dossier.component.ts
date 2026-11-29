@@ -215,7 +215,9 @@ import { SelectionDocumentsComponent } from './selection-documents.component';
                   <dt>Statut</dt><dd>{{ t.statutLibelle }}</dd>
                   <dt>Situation</dt><dd>{{ t.natureLibelle }}</dd>
                   @if (t.nature === 'REMPLACEMENT') { <dt>Ancien titre</dt><dd>Vol. {{ t.remplaceVolume }} f° {{ t.remplaceFolio }} · {{ t.remplaceEtatLibelle }}</dd> }
-                  <dt>Livre foncier</dt><dd>Vol. <b>{{ t.volume }}</b> folio <b>{{ t.folio }}</b></dd>
+                  <dt>Livre foncier</dt><dd><a [routerLink]="['/titres/livre']" [queryParams]="{ volume: t.volume, folio: t.folio }">Vol. <b>{{ t.volume }}</b> folio <b>{{ t.folio }}</b></a></dd>
+                  <dt>N° d'ordre général</dt><dd class="mono">{{ t.ordreGeneral || '—' }}</dd>
+                  <dt>N° d'ordre spécial</dt><dd class="mono">{{ t.ordreSpecial || '—' }}</dd>
                   <dt>Commune</dt><dd>{{ t.communeNom }} ({{ t.provinceNom }})</dd></dl>
               </div>
               <div class="bloc"><h4>Propriétaire{{ t.proprietaires.length > 1 ? 's' : '' }}</h4>

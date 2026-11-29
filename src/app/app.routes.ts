@@ -17,6 +17,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', canActivate: [accueilGuard], children: [] },
       { path: 'tableau-de-bord', ...p('DASHBOARD_VIEW'), loadComponent: () => import('./features/tableau-de-bord/tableau-de-bord.component').then(m => m.TableauDeBordComponent) },
       { path: 'titres', ...p('TITRE_VIEW'), loadComponent: () => import('./features/titres/titre-liste.component').then(m => m.TitreListeComponent) },
+      { path: 'titres/livre', ...p('TITRE_VIEW'), loadComponent: () => import('./features/titres/livre-foncier.component').then(m => m.LivreFoncierComponent) },
       { path: 'titres/nouveau', ...p('TITRE_CREATE'), loadComponent: () => import('./features/titres/titre-form.component').then(m => m.TitreFormComponent) },
       { path: 'titres/:id', ...p('TITRE_VIEW'), loadComponent: () => import('./features/titres/titre-detail.component').then(m => m.TitreDetailComponent) },
       { path: 'titres/:id/modifier', ...p('TITRE_VIEW'), loadComponent: () => import('./features/titres/titre-form.component').then(m => m.TitreFormComponent) },

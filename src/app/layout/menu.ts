@@ -7,7 +7,8 @@ export const MENU: GroupeMenu[] = [
     entrees: [
       { libelle: 'Tableau de bord', icone: 'speedometer2', lien: '/tableau-de-bord', permissions: ['DASHBOARD_VIEW'] },
       { libelle: 'Nouvelle indexation', icone: 'plus-square', lien: '/titres/nouveau', permissions: ['TITRE_CREATE'] },
-      { libelle: 'Titres fonciers', icone: 'journal-text', lien: '/titres', permissions: ['TITRE_VIEW'] }
+      { libelle: 'Titres fonciers', icone: 'journal-text', lien: '/titres', permissions: ['TITRE_VIEW'] },
+      { libelle: 'Livre foncier (volumes)', icone: 'book', lien: '/titres/livre', permissions: ['TITRE_VIEW'] }
     ]
   },
   {

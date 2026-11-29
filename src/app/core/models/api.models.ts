@@ -203,6 +203,8 @@ export interface TitreListItem {
   nombreImpressions: number;
   nature: NatureTitre;
   natureLibelle: string;
+  ordreGeneral: string | null;
+  ordreSpecial: string | null;
 }
 
 export interface Cote {
@@ -425,3 +427,7 @@ export interface StatistiquesArchive {
   blocs: number; magasins: number; etageres: number; classeurs: number; capacite: number;
   elementsNonClasses: Record<TypeElementArchive, number>;
 }
+
+// ---- Livre foncier : volumes et folios
+export interface VolumeResume { volume: string; nombreTitres: number; foliosParVolume: number; courant: boolean; }
+export interface VolumeDetail { volume: string; foliosParVolume: number; courant: boolean; prochainFolio: string | null; titres: TitreListItem[]; }

@@ -50,40 +50,52 @@ type Edition =
     @if (vue() === 'emplacements') {
       <div class="corps">
         <aside>
+          @if (blocs().length > 1) {
+            <div class="plier">
+              <button class="btn petit lien" (click)="toutOuvrir()"><i class="bi bi-arrows-expand"></i> Tout déplier</button>
+              <button class="btn petit lien" (click)="toutReplier()"><i class="bi bi-arrows-collapse"></i> Tout replier</button>
+            </div>
+          }
           @for (b of blocs(); track b.id) {
-            <div class="carte bloc" [class.inactif]="!b.actif">
-              <div class="bloc-entete">
+            <div class="carte bloc" [class.inactif]="!b.actif" [class.ouvert]="estOuvert('b' + b.id)">
+              <div class="bloc-entete cliquable" (click)="basculer('b' + b.id)" [title]="estOuvert('b' + b.id) ? 'Replier' : 'Voir les magasins'">
+                <i class="bi fleche" [class.bi-chevron-down]="estOuvert('b' + b.id)" [class.bi-chevron-right]="!estOuvert('b' + b.id)"></i>
                 <i class="bi bi-building"></i>
                 <div><b>Bloc {{ b.code }}</b><small>{{ b.libelle }}{{ b.localisation ? ' · ' + b.localisation : '' }}</small></div>
                 @if (gestion) {
-                  <button class="btn icone lien petit" title="Modifier" (click)="modifierBloc(b)"><i class="bi bi-pencil"></i></button>
-                  <button class="btn icone lien petit" title="Supprimer" (click)="supprimerBloc(b)"><i class="bi bi-trash"></i></button>
+                  <button class="btn icone lien petit" title="Modifier" (click)="$event.stopPropagation(); modifierBloc(b)"><i class="bi bi-pencil"></i></button>
+                  <button class="btn icone lien petit" title="Supprimer" (click)="$event.stopPropagation(); supprimerBloc(b)"><i class="bi bi-trash"></i></button>
                 }
               </div>
               <div class="jauge"><span [style.width.%]="taux(b.nombreDossiers, b.capacite)"></span></div>
               <small class="doux">{{ b.magasins.length }} magasin(s) · {{ b.nombreDossiers }} rangés · capacité {{ b.capacite }}</small>
 
-              @for (m of b.magasins; track m.id) {
-                <div class="magasin" [class.inactif]="!m.actif">
-                  <div class="magasin-entete">
-                    <i class="bi" [class]="'bi ' + iconeVocation(m.vocation)"></i>
-                    <div><b>Magasin {{ m.code }}</b>@if (m.libelle) { <small>{{ m.libelle }}</small> }</div>
-                    <span class="vocation" [class]="'v-' + m.vocation.toLowerCase()">{{ m.vocationLibelle }}</span>
-                    @if (gestion) {
-                      <button class="btn icone lien petit" title="Modifier" (click)="modifierMagasin(b, m)"><i class="bi bi-pencil"></i></button>
-                      <button class="btn icone lien petit" title="Supprimer" (click)="supprimerMagasin(m)"><i class="bi bi-trash"></i></button>
+              @if (estOuvert('b' + b.id)) {
+                @for (m of b.magasins; track m.id) {
+                  <div class="magasin" [class.inactif]="!m.actif">
+                    <div class="magasin-entete cliquable" (click)="basculer('m' + m.id)" [title]="estOuvert('m' + m.id) ? 'Replier' : 'Voir les étagères'">
+                      <i class="bi fleche" [class.bi-chevron-down]="estOuvert('m' + m.id)" [class.bi-chevron-right]="!estOuvert('m' + m.id)"></i>
+                      <i class="bi" [class]="'bi ' + iconeVocation(m.vocation)"></i>
+                      <div><b>Magasin {{ m.code }}</b><small>{{ m.etageres.length }} étagère(s) · {{ m.nombreDossiers }}/{{ m.capacite }}</small></div>
+                      <span class="vocation" [class]="'v-' + m.vocation.toLowerCase()">{{ m.vocationLibelle }}</span>
+                      @if (gestion) {
+                        <button class="btn icone lien petit" title="Modifier" (click)="$event.stopPropagation(); modifierMagasin(b, m)"><i class="bi bi-pencil"></i></button>
+                        <button class="btn icone lien petit" title="Supprimer" (click)="$event.stopPropagation(); supprimerMagasin(m)"><i class="bi bi-trash"></i></button>
+                      }
+                    </div>
+                    @if (estOuvert('m' + m.id)) {
+                      @for (e of m.etageres; track e.id) {
+                        <button class="etagere" [class.actif]="etagereId() === e.id" (click)="choisirEtagere(e.id)">
+                          <i class="bi bi-bookshelf"></i> Étagère {{ e.code }} <small>{{ e.nombreNiveaux }} niv. · {{ e.classeurs.length }} classeurs</small>
+                          <span class="compte">{{ e.nombreDossiers }}/{{ e.capacite }}</span>
+                        </button>
+                      } @empty { <small class="doux">Aucune étagère.</small> }
+                      @if (gestion) { <button class="btn petit lien ajout" (click)="nouvelleEtagere(m)"><i class="bi bi-plus-circle"></i> Étagère</button> }
                     }
                   </div>
-                  @for (e of m.etageres; track e.id) {
-                    <button class="etagere" [class.actif]="etagereId() === e.id" (click)="choisirEtagere(e.id)">
-                      <i class="bi bi-bookshelf"></i> Étagère {{ e.code }} <small>{{ e.nombreNiveaux }} niv. · {{ e.classeurs.length }} classeurs</small>
-                      <span class="compte">{{ e.nombreDossiers }}/{{ e.capacite }}</span>
-                    </button>
-                  }
-                  @if (gestion) { <button class="btn petit lien ajout" (click)="nouvelleEtagere(m)"><i class="bi bi-plus-circle"></i> Étagère</button> }
-                </div>
+                } @empty { <small class="doux">Aucun magasin.</small> }
+                @if (gestion) { <button class="btn petit ajout-magasin" (click)="nouveauMagasin(b)"><i class="bi bi-door-open"></i> Ajouter un magasin</button> }
               }
-              @if (gestion) { <button class="btn petit ajout-magasin" (click)="nouveauMagasin(b)"><i class="bi bi-door-open"></i> Ajouter un magasin</button> }
             </div>
           } @empty {
             <div class="carte vide"><i class="bi bi-building-add"></i> Aucun bloc. Commencez par créer le Bloc 1.</div>
@@ -257,6 +269,9 @@ type Edition =
       button.actif { color:var(--primaire); border-bottom-color:var(--primaire); font-weight:600; } }
     .corps { display:grid; grid-template-columns: 360px 1fr; gap:1rem; align-items:start; }
     .bloc { padding:.8rem; margin-bottom:.8rem; display:flex; flex-direction:column; gap:.35rem; &.inactif { opacity:.6; } }
+    .plier { display:flex; gap:.3rem; justify-content:flex-end; margin-bottom:.4rem; }
+    .cliquable { cursor:pointer; border-radius:8px; &:hover { background:#f1f5f9; } }
+    .fleche { font-size:.8rem !important; color:#94a3b8 !important; width:14px; }
     .bloc-entete { display:flex; gap:.6rem; align-items:center; > i { font-size:1.4rem; color:var(--primaire); } > div { flex:1; display:flex; flex-direction:column; } small { color:var(--texte-doux); font-size:.75rem; } }
     .jauge { height:6px; background:#e2e8f0; border-radius:3px; overflow:hidden; span { display:block; height:100%; background:#84cc16; } }
     .magasin { border:1px solid var(--bord); border-radius:10px; padding:.5rem; margin-top:.35rem; display:flex; flex-direction:column; gap:.3rem; background:#fafbfc; &.inactif { opacity:.6; } }
@@ -309,12 +324,30 @@ export class EmplacementsComponent implements OnInit {
   cheminEtagere = computed(() => { const x = this.toutesEtageres().find(y => y.e.id === this.etagereId()); return x ? `Bloc ${x.b.code} › Magasin ${x.m.code}` : ''; });
   tousMagasins = computed(() => this.blocs().flatMap(b => b.magasins.map(m => ({ b, m }))));
 
+  /** Blocs et magasins dépliés (« b12 », « m7 »), retenus d'une visite à l'autre. */
+  ouverts = signal<Set<string>>(lireOuverts());
+
   ngOnInit(): void { this.charger(); this.chargerDivisions(); }
+
+  estOuvert(cle: string): boolean { return this.ouverts().has(cle); }
+
+  basculer(cle: string): void {
+    const s = new Set(this.ouverts());
+    if (s.has(cle)) s.delete(cle); else s.add(cle);
+    this.memoriser(s);
+  }
+
+  toutOuvrir(): void { this.memoriser(new Set(this.blocs().flatMap(b => ['b' + b.id, ...b.magasins.map(m => 'm' + m.id)]))); }
+  toutReplier(): void { this.memoriser(new Set()); }
+
+  private memoriser(s: Set<string>): void {
+    this.ouverts.set(s);
+    try { localStorage.setItem('emplacements.ouverts', JSON.stringify([...s])); } catch { /* stockage indisponible */ }
+  }
 
   charger(): void {
     this.service.emplacements().subscribe(d => {
       this.blocs.set(d);
-      if (!this.etagereId()) { const e = this.toutesEtageres()[0]; if (e) this.etagereId.set(e.e.id); }
       const c = this.classeur();
       if (c) {
         const n = this.toutesEtageres().flatMap(x => x.e.classeurs).find(x => x.id === c.id) ?? null;
@@ -425,4 +458,8 @@ export class EmplacementsComponent implements OnInit {
   supprimerDivision(d: DivisionArchive): void {
     this.supprimerAvec('Supprimer la division', `Supprimer la division ${d.code} ? Si des fiches l'utilisent, désactivez-la plutôt.`, () => this.service.supprimerDivision(d.id));
   }
+}
+
+function lireOuverts(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem('emplacements.ouverts') ?? '[]')); } catch { return new Set(); }
 }

@@ -3,7 +3,8 @@
     <div>
       <a routerLink="/titres" class="retour"><i class="bi bi-arrow-left"></i> Titres fonciers</a>
       <h1>Titre <span class="mono">{{ t.numeroDossier }}</span> <app-statut-badge [statut]="t.statut" [libelle]="t.statutLibelle" /></h1>
-      <p class="doux">{{ t.proprietaires.length ? t.proprietaires[0].nom + " " + (t.proprietaires[0].prenom || "") : "" }} · {{ t.localite }}, {{ t.communeNom }} · Vol. {{ t.volume }} folio {{ t.folio }}</p>
+      <p class="doux">{{ t.proprietaires.length ? t.proprietaires[0].nom + " " + (t.proprietaires[0].prenom || "") : "" }} · {{ t.localite }}, {{ t.communeNom }} · <a [routerLink]="['/titres/livre']" [queryParams]="{ volume: t.volume, folio: t.folio }" title="Voir le volume">Vol. {{ t.volume }} folio {{ t.folio }}</a>
+        · N° d'ordre général <b class="mono">{{ t.ordreGeneral || '—' }}</b> · spécial <b class="mono">{{ t.ordreSpecial || '—' }}</b></p>
       <div class="nature-titre" [class.remplacement]="t.nature === 'REMPLACEMENT'">
         <i class="bi" [class.bi-arrow-repeat]="t.nature === 'REMPLACEMENT'" [class.bi-stars]="t.nature !== 'REMPLACEMENT'"></i>
         <b>{{ t.natureLibelle }}</b>
