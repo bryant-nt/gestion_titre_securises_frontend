@@ -111,6 +111,15 @@
         <div class="champ"><label>Volume <span class="requis">*</span></label><input formControlName="volume" class="mono" placeholder="ex. E DXLVI" /></div>
         <div class="champ"><label>Folio <span class="requis">*</span></label><input formControlName="folio" class="mono" placeholder="ex. 176" /></div>
       </div>
+      @if (natureCourante === 'PREMIERE_DELIVRANCE' && estNouveau()) {
+        @if (estVolumeAuto()) {
+          <p class="aide"><i class="bi bi-magic"></i> Volume et folio attribués automatiquement d'après le livre foncier (paramètres « Livre foncier »). Vous pouvez les corriger.</p>
+        } @else if (volumeNonConfigure()) {
+          <p class="aide"><i class="bi bi-exclamation-triangle"></i> Le volume courant du livre foncier n'est pas renseigné : un administrateur peut le saisir dans Paramètres › Livre foncier.</p>
+        }
+      } @else if (natureCourante === 'REMPLACEMENT') {
+        <p class="aide"><i class="bi bi-pencil"></i> Remplacement : saisissez le volume et le folio inscrits sur l'ancien titre.</p>
+      }
     }
 
     <!-- ---------- Propriétaires ---------- -->

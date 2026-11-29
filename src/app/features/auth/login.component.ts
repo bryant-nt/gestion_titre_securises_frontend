@@ -14,14 +14,18 @@ import { messageErreur } from '../../core/utils/erreurs';
     <div class="page">
       <main class="carte-login">
         <div class="drapeau"><span class="r"></span><span class="v"></span><span class="b"></span></div>
-        <div class="marque">
-          <div class="logo"><i class="bi bi-shield-check"></i></div>
-          <div>
-            <h1>SITFS</h1>
-            <p>Titres fonciers sécurisés <span>&amp;</span> Archives</p>
+        <div class="officiel">
+          <img class="armoiries" src="logos/armoiries.png" alt="Armoiries de la République du Burundi" />
+          <div class="texte-officiel">
+            <b>RÉPUBLIQUE DU BURUNDI</b>
+            <span>{{ (infos$ | async)?.institution || 'Direction des Titres Fonciers et du Cadastre National' }}</span>
           </div>
+          <img class="dtfcn" src="logos/dtfcn.png" alt="DTFCN" />
         </div>
-        <div class="institution">{{ (infos$ | async)?.institution || 'Direction des Titres Fonciers et du Cadastre National' }}</div>
+        <div class="marque">
+          <h1>SITFS</h1>
+          <p>Titres fonciers sécurisés <span>&amp;</span> Archives</p>
+        </div>
 
         <form [formGroup]="form" (ngSubmit)="connecter()">
           @if (information()) { <div class="message info"><i class="bi bi-info-circle"></i><span>{{ information() }}</span></div> }
@@ -64,11 +68,14 @@ import { messageErreur } from '../../core/utils/erreurs';
     .carte-login { width:100%; max-width:430px; background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:1.9rem 2rem 1.3rem;
       box-shadow:0 20px 45px -20px rgba(15,36,64,.35), 0 2px 6px rgba(15,36,64,.06); position:relative; overflow:hidden; }
     .drapeau { position:absolute; top:0; left:0; right:0; display:flex; height:5px; span { flex:1; } .r { background:#ce1126; } .v { background:#1eb53a; } .b { background:#e5e7eb; } }
-    .marque { display:flex; gap:.8rem; align-items:center; margin-top:.2rem; }
-    .logo { width:48px; height:48px; border-radius:12px; background:var(--primaire); color:#fff; display:flex; align-items:center; justify-content:center; font-size:1.5rem; flex-shrink:0; }
-    h1 { margin:0; font-size:1.35rem; letter-spacing:.08em; color:var(--primaire-fonce); }
-    .marque p { margin:0; font-size:.88rem; color:#475569; span { color:#65a30d; font-weight:700; } }
-    .institution { font-size:.76rem; color:var(--texte-doux); margin:.7rem 0 1.2rem; padding-bottom:.9rem; border-bottom:1px solid #eef2f7; }
+    .officiel { display:flex; align-items:center; gap:.7rem; margin-top:.3rem; padding-bottom:.9rem; border-bottom:1px solid #eef2f7; }
+    .armoiries { height:58px; width:auto; flex-shrink:0; }
+    .dtfcn { height:54px; width:54px; border-radius:50%; flex-shrink:0; box-shadow:0 1px 4px rgba(15,36,64,.15); }
+    .texte-officiel { flex:1; text-align:center; display:flex; flex-direction:column; gap:.15rem;
+      b { font-size:.8rem; letter-spacing:.12em; color:var(--primaire-fonce); } span { font-size:.7rem; color:var(--texte-doux); line-height:1.25; } }
+    .marque { text-align:center; margin:1rem 0 1.2rem; }
+    h1 { margin:0; font-size:1.45rem; letter-spacing:.1em; color:var(--primaire-fonce); }
+    .marque p { margin:.1rem 0 0; font-size:.88rem; color:#475569; span { color:#65a30d; font-weight:700; } }
     form { display:flex; flex-direction:column; gap:.95rem; }
     .champ label { font-size:.8rem; }
     .saisie { position:relative; display:flex; align-items:center;

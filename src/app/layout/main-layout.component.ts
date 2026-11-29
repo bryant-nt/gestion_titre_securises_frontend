@@ -5,6 +5,7 @@ import { Notification } from '../core/models/api.models';
 import { AuthService } from '../core/services/auth.service';
 import { NotificationService } from '../core/services/notification.service';
 import { PublicService } from '../core/services/public.service';
+import { TypesDocumentService } from '../core/services/types-document.service';
 import { MENU } from './menu';
 import { AsyncPipe } from '@angular/common';
 
@@ -20,6 +21,7 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
   notifications = inject(NotificationService);
   private router = inject(Router);
   infos$ = inject(PublicService).infos$;
+  private typesDocument = inject(TypesDocumentService);
 
   menuOuvert = signal(true);
   panneauNotif = signal(false);
@@ -40,6 +42,7 @@ export class MainLayoutComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.notifications.demarrer();
+    this.typesDocument.charger();
     this.auth.rechargerProfil().subscribe();
     if (window.innerWidth < 900) this.menuOuvert.set(false);
   }

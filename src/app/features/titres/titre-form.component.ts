@@ -380,7 +380,41 @@ export class TitreFormComponent implements OnInit, OnDestroy {
   }
 
   /** Les champs de l'ancien titre ne sont obligatoires que pour un remplacement. */
+  /** Volume / folio remplis automatiquement (première délivrance) : « E DXLVI » / « 171 ». */
+  volumeAuto = signal<{ volume: string; folio: string } | null>(null);
+  volumeNonConfigure = signal(false);
+
+  /**
+   * Première délivrance d'un nouveau titre : le volume et le folio viennent des paramètres du livre foncier.
+   * Remplacement : l'agent saisit ceux de l'ancien titre, on retire donc la proposition.
+   */
+  private proposerVolumeFolio(nature: string | null): void {
+    if (!this.estNouveau()) return;
+    const v = this.form.get('volume')!, f = this.form.get('folio')!;
+    const auto = this.volumeAuto();
+    const inchange = auto && v.value === auto.volume && f.value === auto.folio;
+    if (nature === 'PREMIERE_DELIVRANCE') {
+      if ((v.value || f.value) && !inchange) return;   // l'agent a déjà saisi autre chose
+      this.titres.prochainFolio().subscribe(p => {
+        this.volumeNonConfigure.set(!p.configure);
+        if (!p.configure) return;
+        this.form.patchValue({ volume: p.volume, folio: p.folio });
+        this.volumeAuto.set({ volume: p.volume, folio: p.folio });
+      });
+    } else if (inchange) {
+      this.form.patchValue({ volume: '', folio: '' });
+      this.volumeAuto.set(null);
+    }
+  }
+
+  /** Le volume / folio affiché est encore celui proposé par le logiciel. */
+  estVolumeAuto(): boolean {
+    const a = this.volumeAuto();
+    return !!a && this.form.get('volume')!.value === a.volume && this.form.get('folio')!.value === a.folio;
+  }
+
   private reglerAncienTitre(nature: string | null): void {
+    this.proposerVolumeFolio(nature);
     const champs = ['remplaceVolume', 'remplaceFolio', 'remplaceEtat'];
     champs.forEach(c => {
       const ctrl = this.form.get(c)!;

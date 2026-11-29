@@ -360,21 +360,47 @@ export const LIBELLES_ACTIONS: Record<string, string> = {
 // =====================================================================
 export type StatutArchive = 'NON_CLASSE' | 'EN_PLACE' | 'SORTI';
 
-export interface BoiteNoeud { id: number; code: string; niveau: number; rang: number; capacite: number; libelle: string | null; actif: boolean; nombreDossiers: number; }
-export interface EtagereNoeud { id: number; code: string; libelle: string | null; nombreNiveaux: number; description: string | null; actif: boolean; nombreDossiers: number; capacite: number; boites: BoiteNoeud[]; }
-export interface DepotNoeud { id: number; code: string; libelle: string; localisation: string | null; description: string | null; actif: boolean; nombreDossiers: number; capacite: number; etageres: EtagereNoeud[]; }
+export type VocationMagasin = 'MIXTE' | 'DOSSIERS' | 'DUPLICATAS' | 'FICHES_PARCELLAIRES' | 'FICHES_PROPRIETE' | 'FICHES_FACTURIER';
+export type TypeElementArchive = 'DUPLICATA' | 'FICHE_PARCELLAIRE' | 'FICHE_PROPRIETE' | 'FICHE_FACTURIER';
+
+export interface ClasseurNoeud { id: number; code: string; niveau: number; rang: number; capacite: number; libelle: string | null; divisionId: number | null; divisionCode: string | null; actif: boolean; nombreDossiers: number; }
+export interface EtagereNoeud { id: number; code: string; libelle: string | null; nombreNiveaux: number; description: string | null; actif: boolean; nombreDossiers: number; capacite: number; classeurs: ClasseurNoeud[]; }
+export interface MagasinNoeud { id: number; code: string; libelle: string | null; vocation: VocationMagasin; vocationLibelle: string; description: string | null; actif: boolean; nombreDossiers: number; capacite: number; etageres: EtagereNoeud[]; }
+export interface BlocNoeud { id: number; code: string; libelle: string; localisation: string | null; description: string | null; actif: boolean; nombreDossiers: number; capacite: number; magasins: MagasinNoeud[]; }
+export interface DivisionArchive { id: number; code: string; libelle: string; description: string | null; actif: boolean; nombreFiches: number; }
 
 export interface EmplacementArchive {
-  depotId: number; depotCode: string; depotLibelle: string; depotLocalisation: string | null;
+  blocId: number; blocCode: string; blocLibelle: string; blocLocalisation: string | null;
+  magasinId: number; magasinCode: string; magasinLibelle: string | null;
   etagereId: number; etagereCode: string; etagereLibelle: string | null; nombreNiveaux: number;
-  niveau: number; boiteId: number; boiteCode: string; rang: number; position: number | null; texte: string;
+  niveau: number; classeurId: number; classeurCode: string; classeurLibelle: string | null; rang: number; texte: string;
+}
+
+export interface ContenuClasseur {
+  ordre: number; nature: 'DOSSIER' | TypeElementArchive; natureLibelle: string; dossierId: number; elementId: number | null; cote: string;
+  proprietaire: string; numeroCadastral: string | null; volume: string | null; folio: string | null; division: string | null; statut: string;
+}
+
+export interface ElementResume { id: number; type: TypeElementArchive; typeLibelle: string; statut: StatutArchive; emplacement: string | null; classeurId: number | null; division: string | null; }
+
+export interface ElementArchive {
+  id: number; type: TypeElementArchive; typeLibelle: string; vocation: VocationMagasin; regleTri: string; statut: StatutArchive; statutLibelle: string;
+  divisionId: number | null; divisionCode: string | null; divisionLibelle: string | null; emplacement: EmplacementArchive | null;
+  emplacementCourt: string | null; classeLe: string | null; classePar: string | null; observations: string | null; pieceId: number | null;
+}
+
+export interface ElementItem {
+  id: number; type: TypeElementArchive; typeLibelle: string; statut: StatutArchive; statutLibelle: string; dossierId: number; cote: string;
+  proprietaire: string; numeroCadastral: string | null; volume: string | null; folio: string | null; numeroDossierTitre: string;
+  division: string | null; emplacement: string | null; classeurId: number | null;
 }
 
 export interface DossierArchive {
   id: number; cote: string; intitule: string; proprietaire: string; numeroCadastral: string | null;
   communeNom: string | null; localite: string | null; volume: string | null; folio: string | null; numeroDossierTitre: string;
-  titreId: number; statut: StatutArchive; statutLibelle: string; emplacement: string | null; boiteId: number | null;
+  titreId: number; statut: StatutArchive; statutLibelle: string; emplacement: string | null; classeurId: number | null;
   nombrePieces: number; creeLe: string; emprunteur: string | null; retourPrevu: string | null; enRetard: boolean;
+  elements: ElementResume[];
 }
 
 export interface PieceArchive {
@@ -391,9 +417,11 @@ export interface DossierArchiveDetail {
   dossier: DossierArchive; emplacement: EmplacementArchive | null; serviceEmprunteur: string | null; motifSortie: string | null;
   dateSortie: string | null; observations: string | null; creePar: string;
   pieces: PieceArchive[]; mouvements: MouvementArchive[]; titre: Titre; documentsNonArchives: DocumentScanne[];
+  elements: ElementArchive[];
 }
 
 export interface StatistiquesArchive {
   dossiers: number; enPlace: number; nonClasses: number; sortis: number; enRetard: number; pieces: number;
-  depots: number; etageres: number; boites: number; capacite: number;
+  blocs: number; magasins: number; etageres: number; classeurs: number; capacite: number;
+  elementsNonClasses: Record<TypeElementArchive, number>;
 }

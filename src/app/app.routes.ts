@@ -34,6 +34,7 @@ export const routes: Routes = [
       { path: 'corbeille', ...p('CORBEILLE_VIEW'), loadComponent: () => import('./features/corbeille/corbeille.component').then(m => m.CorbeilleComponent) },
       { path: 'parametrage/modeles', ...p('MODELE_VIEW'), loadComponent: () => import('./features/parametrage/modeles.component').then(m => m.ModelesComponent) },
       { path: 'parametrage/parametres', ...p('PARAMETRE_MANAGE'), loadComponent: () => import('./features/parametrage/parametres.component').then(m => m.ParametresComponent) },
+      { path: 'parametrage/types-documents', ...p('REFERENTIEL_MANAGE'), loadComponent: () => import('./features/parametrage/types-documents.component').then(m => m.TypesDocumentsComponent) },
       { path: 'parametrage/referentiels', ...p('REFERENTIEL_MANAGE'), loadComponent: () => import('./features/parametrage/referentiels.component').then(m => m.ReferentielsComponent) },
       { path: 'notifications', loadComponent: () => import('./features/notifications/notifications.component').then(m => m.NotificationsComponent) },
       { path: 'profil', loadComponent: () => import('./features/profil/profil.component').then(m => m.ProfilComponent) },

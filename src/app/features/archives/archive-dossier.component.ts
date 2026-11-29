@@ -2,13 +2,15 @@ import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, 
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { DepotNoeud, DossierArchiveDetail, EtagereNoeud, PieceArchive } from '../../core/models/api.models';
+import { BlocNoeud, DivisionArchive, DossierArchiveDetail, ElementArchive, EtagereNoeud, MagasinNoeud, PieceArchive, TypeElementArchive, VocationMagasin } from '../../core/models/api.models';
+import { ELEMENTS_A_PART, element as infoElement, vocation as infoVocation } from '../../core/utils/archives';
 import { ArchiveService } from '../../core/services/archive.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { messageErreur } from '../../core/utils/erreurs';
 import { tailleLisible, telecharger } from '../../core/utils/fichiers';
-import { TYPES_DOCUMENT, iconeTypeDocument, libelleTypeDocument } from '../../core/utils/pieces';
+import { iconeTypeDocument, libelleTypeDocument } from '../../core/utils/pieces';
+import { TypesDocumentService } from '../../core/services/types-document.service';
 import { DialogueService } from '../../shared/components/dialogue.service';
 import { DossierIconeComponent } from '../../shared/components/dossier-icone.component';
 import { PlanEtagereComponent } from '../../shared/components/plan-etagere.component';
@@ -51,24 +53,26 @@ import { SelectionDocumentsComponent } from './selection-documents.component';
         <div class="question"><i class="bi bi-geo-alt-fill"></i> Où se trouve le dossier ?</div>
         @if (x.emplacement; as e) {
           <div class="chemin">
-            <span class="etape"><small>Dépôt</small><b>{{ e.depotCode }}</b><em>{{ e.depotLibelle }}{{ e.depotLocalisation ? ' · ' + e.depotLocalisation : '' }}</em></span>
+            <span class="etape"><small>Bloc</small><b>{{ e.blocCode }}</b><em>{{ e.blocLibelle }}{{ e.blocLocalisation ? ' · ' + e.blocLocalisation : '' }}</em></span>
+            <i class="bi bi-chevron-right"></i>
+            <span class="etape"><small>Magasin</small><b>{{ e.magasinCode }}</b>@if (e.magasinLibelle) { <em>{{ e.magasinLibelle }}</em> }</span>
             <i class="bi bi-chevron-right"></i>
             <span class="etape"><small>Étagère</small><b>{{ e.etagereCode }}</b>@if (e.etagereLibelle) { <em>{{ e.etagereLibelle }}</em> }</span>
             <i class="bi bi-chevron-right"></i>
             <span class="etape"><small>Niveau</small><b>{{ e.niveau }}</b><em>sur {{ e.nombreNiveaux }} (1 = en haut)</em></span>
             <i class="bi bi-chevron-right"></i>
-            <span class="etape fort"><small>Boîte</small><b>{{ e.boiteCode }}</b><em>{{ e.rang }}<sup>e</sup> en partant de la gauche</em></span>
+            <span class="etape fort"><small>Classeur</small><b>{{ e.classeurCode }}</b><em>{{ e.rang }}<sup>e</sup> en partant de la gauche{{ e.classeurLibelle ? ' · ' + e.classeurLibelle : '' }}</em></span>
             <i class="bi bi-chevron-right"></i>
-            <span class="etape"><small>Position</small><b>n° {{ e.position }}</b><em>dans la boîte</em></span>
+            <span class="etape"><small>Rangé au</small><b>folio {{ x.dossier.folio }}</b><em>Vol. {{ x.dossier.volume }}</em></span>
           </div>
         } @else {
-          <div class="chemin"><span class="doux">Ce dossier n'est pas encore rangé dans une boîte.</span></div>
+          <div class="chemin"><span class="doux">Ce dossier n'est pas encore rangé dans un classeur.</span></div>
         }
         <div class="boutons">
           @if (x.emplacement) { <button class="btn petit" (click)="basculerPlan()"><i class="bi bi-bookshelf"></i> {{ planVisible() ? 'Masquer le plan' : 'Voir sur le plan' }}</button> }
           @if (auth.aPermission('ARCHIVE_CLASSER') && x.dossier.statut !== 'SORTI') {
             @if (!x.emplacement) { <button class="btn petit primaire" (click)="classerAuto()"><i class="bi bi-magic"></i> Classer automatiquement</button> }
-            <button class="btn petit" (click)="ouvrirClassement()"><i class="bi bi-arrows-move"></i> {{ x.emplacement ? 'Déplacer' : 'Choisir une boîte' }}</button>
+            <button class="btn petit" (click)="ouvrirClassement()"><i class="bi bi-arrows-move"></i> {{ x.emplacement ? 'Déplacer' : 'Choisir un classeur' }}</button>
           }
           @if (auth.aPermission('ARCHIVE_MOUVEMENT')) {
             @if (x.dossier.statut === 'SORTI') { <button class="btn petit primaire" (click)="retour()"><i class="bi bi-box-arrow-in-left"></i> Enregistrer le retour</button> }
@@ -84,8 +88,58 @@ import { SelectionDocumentsComponent } from './selection-documents.component';
             @if (x.dossier.enRetard) { <span class="badge danger">En retard</span> }
           </div>
         }
-        @if (planVisible() && etagere()) {
-          <div class="plan"><app-plan-etagere [etagere]="etagere()" [boiteActive]="x.emplacement?.boiteId ?? null" /></div>
+        @if (planVisible() && !planElement() && etagere()) {
+          <div class="plan"><app-plan-etagere [etagere]="etagere()" [classeurActif]="planClasseur()" [chemin]="planChemin()" /></div>
+        }
+      </div>
+
+      <!-- Duplicata et fiches rangés à part -->
+      <div class="a-part carte">
+        <div class="ligne entre">
+          <div class="question"><i class="bi bi-diagram-2"></i> Rangés à part : duplicata et fiches
+            <small class="doux">— ils sont dans le dossier numérique, mais classés physiquement dans d'autres magasins</small></div>
+          @if (auth.aPermission('ARCHIVE_CLASSER') && manquants().length) {
+            <div class="ligne">
+              @for (m of manquants(); track m.code) {
+                <button class="btn petit" (click)="ajouterElement(m.code)"><i class="bi bi-plus-lg"></i> {{ m.libelle }}</button>
+              }
+            </div>
+          }
+        </div>
+        <div class="elements">
+          @for (el of x.elements; track el.id) {
+            <div class="element" [class.range]="el.statut === 'EN_PLACE'" [class.actif]="planElement() === el.id">
+              <div class="el-tete">
+                <i class="bi" [class]="'bi ' + iconeElement(el.type)"></i>
+                <div><b>{{ el.typeLibelle }}</b><small>rangé {{ el.regleTri }}</small></div>
+                <span class="badge" [class.succes]="el.statut === 'EN_PLACE'">{{ el.statut === 'EN_PLACE' ? 'Rangé' : 'À ranger' }}</span>
+                @if (auth.aPermission('ARCHIVE_CLASSER')) {
+                  <button class="btn petit icone lien retirer" title="Retirer (cette pièce n'existe pas pour ce dossier)" (click)="retirerElement(el)"><i class="bi bi-x-lg"></i></button>
+                }
+              </div>
+              @if (el.emplacement; as e) {
+                <div class="el-lieu"><i class="bi bi-geo-alt-fill"></i>
+                  <span>Bloc <b>{{ e.blocCode }}</b> › Magasin <b>{{ e.magasinCode }}</b> › Étagère <b>{{ e.etagereCode }}</b> › Niveau <b>{{ e.niveau }}</b> › Classeur <b>{{ e.classeurCode }}</b></span></div>
+              } @else {
+                <div class="el-lieu gris"><i class="bi bi-inbox"></i> Pas encore rangé</div>
+              }
+              @if (el.divisionCode) { <div class="el-div"><i class="bi bi-signpost-split"></i> Division <b>{{ el.divisionCode }}</b> – {{ el.divisionLibelle }}</div> }
+              <div class="el-actions">
+                @if (el.emplacement) { <button class="btn petit lien" (click)="voirElement(el)"><i class="bi bi-bookshelf"></i> Plan</button> }
+                @if (el.pieceId) { <button class="btn petit lien" (click)="voirScan(el)"><i class="bi bi-eye"></i> Scan</button> }
+                @if (auth.aPermission('ARCHIVE_CLASSER')) {
+                  <button class="btn petit" [class.primaire]="!el.emplacement" (click)="ouvrirClassement(el)"><i class="bi bi-arrows-move"></i> {{ el.emplacement ? 'Déplacer' : 'Ranger' }}</button>
+                }
+              </div>
+            </div>
+          } @empty { <div class="doux">Aucun duplicata ni fiche pour ce dossier.</div> }
+        </div>
+        @if (planVisible() && planElement() && etagere()) {
+          <div class="plan">
+            <div class="ligne entre"><b class="petit-titre">{{ elementPlanLibelle() }}</b>
+              <button class="btn petit lien" (click)="planVisible.set(false); planElement.set(null)"><i class="bi bi-x-lg"></i> Fermer le plan</button></div>
+            <app-plan-etagere [etagere]="etagere()" [classeurActif]="planClasseur()" [chemin]="planChemin()" />
+          </div>
         }
       </div>
 
@@ -114,7 +168,7 @@ import { SelectionDocumentsComponent } from './selection-documents.component';
           } @empty { <div class="vide">Aucun document archivé.</div> }
           @if (auth.aPermission('ARCHIVE_DOCUMENT_ADD')) {
             <div class="ajout">
-              <select [(ngModel)]="typeAjout">@for (t of types; track t.code) { <option [value]="t.code">{{ t.libelle }}</option> }</select>
+              <select [(ngModel)]="typeAjout">@for (t of types(); track t.code) { <option [value]="t.code">{{ t.libelle }}</option> }</select>
               <label class="btn petit"><i class="bi bi-upload"></i> Scanner / ajouter un fichier
                 <input type="file" hidden accept=".pdf,.tif,.tiff,.jpg,.jpeg,.png" (change)="televerser($event)" /></label>
             </div>
@@ -214,31 +268,52 @@ import { SelectionDocumentsComponent } from './selection-documents.component';
           [dejaTout]="true" [occupe]="occupe()" (valider)="ajouter($event)" (annuler)="selection.set(false)" />
       }
 
-      <!-- Classement : choix de la boîte sur le plan -->
+      <!-- Classement : choix du classeur sur le plan (dossier, duplicata ou fiche) -->
       @if (classementOuvert()) {
         <div class="voile">
           <div class="modale large">
-            <div class="modale-entete"><h2><i class="bi bi-arrows-move"></i> {{ x.emplacement ? 'Déplacer le dossier' : 'Classer le dossier' }}</h2>
+            <div class="modale-entete"><h2><i class="bi bi-arrows-move"></i> {{ titreClassement() }}</h2>
               <button class="btn icone lien" (click)="classementOuvert.set(false)"><i class="bi bi-x-lg"></i></button></div>
             <div class="modale-corps">
-              <div class="grille g3">
-                <div class="champ"><label>Dépôt</label>
-                  <select [(ngModel)]="choixDepot" (ngModelChange)="choixEtagere = null">
-                    @for (dp of depots(); track dp.id) { <option [ngValue]="dp.id">{{ dp.code }} – {{ dp.libelle }}</option> }</select></div>
+              @if (cible(); as c) {
+                <p class="consigne"><i class="bi bi-info-circle"></i>
+                  @if (c.type === 'DOSSIER') { Le dossier sera rangé dans le classeur <b>selon son folio</b> (Vol. {{ x.dossier.volume }} folio {{ x.dossier.folio }}). }
+                  @else { {{ c.libelle }} : rangé <b>{{ c.tri }}</b>{{ c.type === 'FICHE_PARCELLAIRE' ? '' : ' (' + x.dossier.proprietaire + ')' }}. Magasins conseillés : <b>{{ c.vocationLibelle }}</b>. }
+                </p>
+              }
+              <div class="grille g4">
+                <div class="champ"><label>Bloc</label>
+                  <select [(ngModel)]="choixBloc" (ngModelChange)="choixMagasin = premierMagasin(); choixEtagere = premiereEtagere()">
+                    @for (b of blocs(); track b.id) { <option [ngValue]="b.id">Bloc {{ b.code }} – {{ b.libelle }}</option> }</select></div>
+                <div class="champ"><label>Magasin</label>
+                  <select [(ngModel)]="choixMagasin" (ngModelChange)="choixEtagere = premiereEtagere()">
+                    <option [ngValue]="null">— Choisir —</option>
+                    @for (m of magasinsDuBloc(); track m.id) {
+                      <option [ngValue]="m.id">{{ conseille(m) ? '★ ' : '' }}Magasin {{ m.code }} – {{ m.libelle || m.vocationLibelle }} ({{ m.vocationLibelle }})</option>
+                    }</select></div>
                 <div class="champ"><label>Étagère</label>
                   <select [(ngModel)]="choixEtagere">
                     <option [ngValue]="null">— Choisir —</option>
-                    @for (e of etageresDuDepot(); track e.id) { <option [ngValue]="e.id">{{ e.code }} ({{ e.nombreDossiers }}/{{ e.capacite }})</option> }</select></div>
-                <div class="champ"><label>Motif (facultatif)</label><input [(ngModel)]="motifClassement" placeholder="ex. réorganisation" /></div>
+                    @for (e of etageresDuMagasin(); track e.id) { <option [ngValue]="e.id">{{ e.code }}{{ e.libelle ? ' – ' + e.libelle : '' }} ({{ e.nombreDossiers }}/{{ e.capacite }})</option> }</select></div>
+                @if (cible()?.type === 'FICHE_PARCELLAIRE') {
+                  <div class="champ"><label>Division <span class="requis">*</span></label>
+                    <select [(ngModel)]="choixDivision">
+                      <option [ngValue]="null">— Choisir —</option>
+                      @for (dv of divisions(); track dv.id) { @if (dv.actif) { <option [ngValue]="dv.id">{{ dv.code }} – {{ dv.libelle }}</option> } }</select>
+                    @if (!divisions().length) { <small class="texte-erreur">Aucune division : créez-les dans Emplacements › Divisions.</small> }</div>
+                } @else {
+                  <div class="champ"><label>Motif (facultatif)</label><input [(ngModel)]="motifClassement" placeholder="ex. réorganisation" /></div>
+                }
               </div>
-              <p class="aide"><i class="bi bi-hand-index"></i> Cliquez sur la boîte où ranger le dossier. Les boîtes pleines sont grisées.</p>
+              <p class="aide"><i class="bi bi-hand-index"></i> Cliquez sur le classeur où ranger. Les classeurs pleins sont grisés.</p>
               @if (etagereChoisie(); as e) {
-                <app-plan-etagere [etagere]="e" [selection]="true" [boiteActive]="boiteChoisie()" (boiteChoisie)="boiteChoisie.set($event.id)" />
-              }
+                <app-plan-etagere [etagere]="e" [selection]="true" [classeurActif]="classeurChoisi()" [chemin]="cheminChoisi()" (classeurChoisi)="choisirClasseur($event.id, $event.divisionId)" />
+              } @else { <div class="vide">Choisissez un magasin puis une étagère.</div> }
             </div>
             <div class="modale-pied">
               <button class="btn" (click)="classementOuvert.set(false)">Annuler</button>
-              <button class="btn primaire" [disabled]="!boiteChoisie() || occupe()" (click)="classer()"><i class="bi bi-check2"></i> Ranger dans cette boîte</button>
+              <button class="btn primaire" [disabled]="!classeurChoisi() || occupe() || (cible()?.type === 'FICHE_PARCELLAIRE' && !choixDivision)" (click)="classer()">
+                <i class="bi bi-check2"></i> Ranger dans ce classeur</button>
             </div>
           </div>
         </div>
@@ -286,6 +361,19 @@ import { SelectionDocumentsComponent } from './selection-documents.component';
     .bandeau-sortie { margin-top:.7rem; background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:8px; padding:.5rem .7rem; font-size:.82rem; }
     .bandeau-sortie.retard { background:#fef2f2; border-color:#fecaca; color:#991b1b; }
     .plan { margin-top:.8rem; max-width:900px; }
+    .a-part { padding:.8rem 1.1rem; margin-bottom:.8rem; border-left:5px solid #2f6aa6; .question small { font-weight:400; font-size:.75rem; } }
+    .elements { display:grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap:.6rem; margin-top:.4rem; }
+    .element { border:1px solid var(--bord); border-radius:10px; padding:.6rem .7rem; display:flex; flex-direction:column; gap:.35rem; background:#fafbfc;
+      &.range { background:#fff; border-color:#c7dbf0; } &.actif { box-shadow:0 0 0 2px #f59e0b; } }
+    .el-tete { display:flex; gap:.55rem; align-items:center; > i { font-size:1.35rem; color:#2f6aa6; } > div { flex:1; display:flex; flex-direction:column; }
+      b { font-size:.86rem; } small { font-size:.7rem; color:var(--texte-doux); } }
+    .retirer { padding:0 .2rem; color:#94a3b8; }
+    .el-lieu { font-size:.76rem; display:flex; gap:.35rem; align-items:flex-start; i { color:#dc2626; } &.gris { color:var(--texte-doux); i { color:#94a3b8; } } }
+    .el-div { font-size:.76rem; color:#334155; i { color:#2f6aa6; } }
+    .el-actions { display:flex; gap:.3rem; justify-content:flex-end; flex-wrap:wrap; margin-top:auto; }
+    .petit-titre { font-size:.82rem; color:var(--primaire-fonce); }
+    .consigne { background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:.5rem .7rem; font-size:.82rem; margin:0 0 .7rem; }
+    .grille.g4 { grid-template-columns: repeat(4, 1fr); }
     .trois { display:grid; grid-template-columns: 290px minmax(0, 1fr) 360px; gap:.8rem; align-items:start; }
     .pieces, .fiche { padding:.8rem; max-height:calc(100vh - 2rem); overflow:auto; position:sticky; top:1rem; }
     .alerte-versement { width:100%; text-align:left; background:#fff7ed; border:1px dashed #f59e0b; color:#9a3412; border-radius:8px; padding:.45rem .6rem;
@@ -337,7 +425,8 @@ export class ArchiveDossierComponent implements OnInit, OnDestroy {
   private dialogue = inject(DialogueService);
   @ViewChild('lecteur') lecteur?: ElementRef<HTMLElement>;
 
-  types = TYPES_DOCUMENT.filter(t => t.code !== 'DUPLICATA_TITRE');
+  private typesDocument = inject(TypesDocumentService);
+  types = this.typesDocument.pourAjout;
   typeAjout = 'AUTRE';
   d = signal<DossierArchiveDetail | null>(null);
   courante = signal<PieceArchive | null>(null);
@@ -351,28 +440,70 @@ export class ArchiveDossierComponent implements OnInit, OnDestroy {
   onglet = signal<'indexation' | 'historique'>('indexation');
   selection = signal(false);
   planVisible = signal(false);
-  depots = signal<DepotNoeud[]>([]);
+  blocs = signal<BlocNoeud[]>([]);
+  divisions = signal<DivisionArchive[]>([]);
   classementOuvert = signal(false);
   sortieOuverte = signal(false);
-  boiteChoisie = signal<number | null>(null);
-  choixDepot: number | null = null;
+  classeurChoisi = signal<number | null>(null);
+  /** Ce qu'on range : le dossier, ou son duplicata / une de ses fiches. */
+  cible = signal<{ type: 'DOSSIER' | TypeElementArchive; element: ElementArchive | null; libelle: string; tri: string; vocation: VocationMagasin; vocationLibelle: string } | null>(null);
+  /** Plan affiché : celui du dossier ou d'un élément rangé à part. */
+  planElement = signal<number | null>(null);
+  choixBloc: number | null = null;
+  choixMagasin: number | null = null;
   choixEtagere: number | null = null;
+  choixDivision: number | null = null;
   motifClassement = '';
   observations = '';
   sortie = { emprunteur: '', service: '', motif: '', retourPrevu: null as string | null };
 
   groupes = computed(() => {
     const p = this.d()?.pieces ?? [];
-    return TYPES_DOCUMENT.map(t => ({ type: t.code as string, pieces: p.filter(x => x.typeDocument === t.code) })).filter(g => g.pieces.length);
+    const codes = this.typesDocument.types().map(t => t.code);
+    const autres = [...new Set(p.map(x => x.typeDocument))].filter(c => !codes.includes(c));
+    return [...codes, ...autres].map(c => ({ type: c, pieces: p.filter(x => x.typeDocument === c) })).filter(g => g.pieces.length);
   });
 
+  /** Emplacement montré sur le plan : celui du dossier ou de l'élément choisi. */
+  private emplacementPlan = computed(() => {
+    const x = this.d();
+    const el = x?.elements.find(e => e.id === this.planElement());
+    return el?.emplacement ?? x?.emplacement ?? null;
+  });
   etagere = computed<EtagereNoeud | null>(() => {
-    const id = this.d()?.emplacement?.etagereId;
-    return id ? this.depots().flatMap(dp => dp.etageres).find(e => e.id === id) ?? null : null;
+    const id = this.emplacementPlan()?.etagereId;
+    return id ? this.toutesEtageres().find(e => e.id === id) ?? null : null;
   });
+  planClasseur = computed(() => this.emplacementPlan()?.classeurId ?? null);
+  planChemin = computed(() => { const e = this.emplacementPlan(); return e ? `Bloc ${e.blocCode} › Magasin ${e.magasinCode}` : null; });
+  manquants = computed(() => ELEMENTS_A_PART.filter(t => !(this.d()?.elements ?? []).some(e => e.type === t.code)));
 
-  etageresDuDepot(): EtagereNoeud[] { return this.depots().find(dp => dp.id === this.choixDepot)?.etageres ?? []; }
-  etagereChoisie(): EtagereNoeud | null { return this.etageresDuDepot().find(e => e.id === this.choixEtagere) ?? null; }
+  private toutesEtageres(): EtagereNoeud[] { return this.blocs().flatMap(b => b.magasins).flatMap(m => m.etageres); }
+  magasinsDuBloc(): MagasinNoeud[] {
+    const l = this.blocs().find(b => b.id === this.choixBloc)?.magasins ?? [];
+    return [...l].sort((a, b) => Number(this.conseille(b)) - Number(this.conseille(a)));
+  }
+  etageresDuMagasin(): EtagereNoeud[] { return this.blocs().flatMap(b => b.magasins).find(m => m.id === this.choixMagasin)?.etageres ?? []; }
+  etagereChoisie(): EtagereNoeud | null { return this.etageresDuMagasin().find(e => e.id === this.choixEtagere) ?? null; }
+  cheminChoisi(): string | null {
+    const b = this.blocs().find(x => x.id === this.choixBloc), m = b?.magasins.find(x => x.id === this.choixMagasin);
+    return b && m ? `Bloc ${b.code} › Magasin ${m.code} (${m.vocationLibelle})` : null;
+  }
+  /** Magasin dont la vocation correspond à ce qu'on range (affiché avec une étoile, en premier). */
+  conseille(m: MagasinNoeud): boolean { return m.vocation === this.cible()?.vocation; }
+  premierMagasin(): number | null {
+    const l = this.magasinsDuBloc();
+    return (l.find(m => this.conseille(m)) ?? l.find(m => m.vocation === 'MIXTE') ?? l[0])?.id ?? null;
+  }
+  premiereEtagere(): number | null { return this.etageresDuMagasin()[0]?.id ?? null; }
+  titreClassement(): string {
+    const c = this.cible();
+    if (!c) return '';
+    const deja = c.type === 'DOSSIER' ? !!this.d()?.emplacement : !!c.element?.emplacement;
+    return (deja ? 'Déplacer ' : 'Ranger ') + (c.type === 'DOSSIER' ? 'le dossier' : (c.type === 'DUPLICATA' ? 'le duplicata' : 'la ' + c.libelle.toLowerCase()));
+  }
+  elementPlanLibelle(): string { const el = this.d()?.elements.find(e => e.id === this.planElement()); return el ? 'Où se trouve : ' + el.typeLibelle.toLowerCase() : ''; }
+  iconeElement(t: string): string { return infoElement(t)?.icone ?? 'bi-file-earmark'; }
 
   ngOnInit(): void {
     this.route.paramMap.subscribe(p => this.charger(Number(p.get('id'))));
@@ -398,7 +529,7 @@ export class ArchiveDossierComponent implements OnInit, OnDestroy {
     const p = (garderPiece && avant ? x.pieces.find(q => q.id === avant.id) : null) ?? x.pieces[0] ?? null;
     if (p && p.id !== avant?.id) this.afficher(p); else if (!p) { this.courante.set(null); this.liberer(); }
     if (x.titre?.croquisImage && !this.croquisUrl()) this.service.croquis(x.dossier.id).subscribe(b => this.croquisUrl.set(URL.createObjectURL(b)));
-    if (this.planVisible() || this.classementOuvert()) this.chargerEmplacements();
+    if (this.planVisible()) this.chargerEmplacements();
   }
 
   afficher(p: PieceArchive): void {
@@ -429,12 +560,13 @@ export class ArchiveDossierComponent implements OnInit, OnDestroy {
   }
 
   basculerPlan(): void {
+    this.planElement.set(null);
     this.planVisible.set(!this.planVisible());
     if (this.planVisible()) this.chargerEmplacements();
   }
 
   private chargerEmplacements(): void {
-    this.service.emplacements().subscribe(dp => this.depots.set(dp));
+    this.service.emplacements().subscribe(b => this.blocs.set(b));
   }
 
   // ---- Versement de documents
@@ -468,31 +600,81 @@ export class ArchiveDossierComponent implements OnInit, OnDestroy {
     });
   }
 
-  // ---- Emplacement
-  ouvrirClassement(): void {
-    const e = this.d()?.emplacement;
-    this.boiteChoisie.set(e?.boiteId ?? null);
+  // ---- Emplacement du dossier, du duplicata et des fiches
+  ouvrirClassement(el: ElementArchive | null = null): void {
+    const x = this.d()!;
+    const e = el ? el.emplacement : x.emplacement;
+    if (el) {
+      const info = infoElement(el.type)!;
+      this.cible.set({ type: el.type, element: el, libelle: info.libelle, tri: info.tri, vocation: info.vocation, vocationLibelle: infoVocation(info.vocation)?.libelle ?? '' });
+    } else {
+      this.cible.set({ type: 'DOSSIER', element: null, libelle: 'Dossier', tri: 'par folio', vocation: 'DOSSIERS', vocationLibelle: 'Dossiers des titres' });
+    }
+    this.classeurChoisi.set(e?.classeurId ?? null);
+    this.choixDivision = el?.divisionId ?? null;
     this.motifClassement = '';
-    this.service.emplacements().subscribe(dp => {
-      this.depots.set(dp);
-      this.choixDepot = e?.depotId ?? dp[0]?.id ?? null;
-      this.choixEtagere = e?.etagereId ?? this.etageresDuDepot()[0]?.id ?? null;
+    this.service.divisions().subscribe(d => this.divisions.set(d));
+    this.service.emplacements().subscribe(b => {
+      this.blocs.set(b);
+      this.choixBloc = e?.blocId ?? b[0]?.id ?? null;
+      this.choixMagasin = e?.magasinId ?? this.premierMagasin();
+      this.choixEtagere = e?.etagereId ?? this.premiereEtagere();
       this.classementOuvert.set(true);
     });
   }
 
+  /** Un classeur réservé à une division propose cette division pour la fiche parcellaire. */
+  choisirClasseur(id: number, divisionId: number | null): void {
+    this.classeurChoisi.set(id);
+    if (this.cible()?.type === 'FICHE_PARCELLAIRE' && divisionId && !this.choixDivision) this.choixDivision = divisionId;
+  }
+
   classer(): void {
-    const x = this.d()!;
+    const x = this.d()!, c = this.cible()!;
     this.occupe.set(true);
-    this.service.classer(x.dossier.id, this.boiteChoisie()!, null, this.motifClassement || null).subscribe({
-      next: r => { this.occupe.set(false); this.classementOuvert.set(false); this.appliquer(r); this.toast.succes('Dossier rangé : ' + (r.emplacement?.texte ?? '')); },
+    const req = c.element
+      ? this.service.classerElement(c.element.id, this.classeurChoisi()!, this.choixDivision, this.motifClassement || null)
+      : this.service.classer(x.dossier.id, this.classeurChoisi()!, this.motifClassement || null);
+    req.subscribe({
+      next: r => {
+        this.occupe.set(false); this.classementOuvert.set(false); this.appliquer(r);
+        const lieu = c.element ? r.elements.find(e => e.id === c.element!.id)?.emplacement?.texte : r.emplacement?.texte;
+        this.toast.succes(`${c.libelle} rangé${c.type === 'DOSSIER' || c.type === 'DUPLICATA' ? '' : 'e'} : ${lieu ?? ''}`);
+      },
       error: async e => { this.occupe.set(false); this.toast.erreur(await messageErreur(e)); }
+    });
+  }
+
+  voirElement(el: ElementArchive): void {
+    this.planElement.set(el.id);
+    this.planVisible.set(true);
+    this.chargerEmplacements();
+  }
+
+  voirScan(el: ElementArchive): void {
+    const p = this.d()!.pieces.find(x => x.id === el.pieceId);
+    if (p) this.afficher(p);
+  }
+
+  ajouterElement(type: TypeElementArchive): void {
+    this.service.ajouterElement(this.d()!.dossier.id, type).subscribe({
+      next: r => { this.appliquer(r); this.toast.succes(`${infoElement(type)?.libelle} ajouté(e) au dossier : à ranger`); },
+      error: async e => this.toast.erreur(await messageErreur(e))
+    });
+  }
+
+  async retirerElement(el: ElementArchive): Promise<void> {
+    const motif = await this.dialogue.motif('Retirer du dossier', `« ${el.typeLibelle} » sera retiré(e) de ce dossier (par exemple si la fiche n'existe pas).`, 'Retirer');
+    if (!motif) return;
+    this.service.retirerElement(el.id, motif).subscribe({
+      next: r => { this.appliquer(r); this.toast.succes(`${el.typeLibelle} retiré(e)`); },
+      error: async e => this.toast.erreur(await messageErreur(e))
     });
   }
 
   classerAuto(): void {
     this.service.classerAuto(this.d()!.dossier.id).subscribe({
-      next: r => { this.appliquer(r); this.planVisible.set(true); this.chargerEmplacements(); this.toast.succes('Dossier rangé : ' + (r.emplacement?.texte ?? '')); },
+      next: r => { this.appliquer(r); this.planElement.set(null); this.planVisible.set(true); this.chargerEmplacements(); this.toast.succes('Dossier rangé : ' + (r.emplacement?.texte ?? '')); },
       error: async e => this.toast.erreur(await messageErreur(e))
     });
   }

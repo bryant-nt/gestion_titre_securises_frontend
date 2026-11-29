@@ -9,7 +9,8 @@
 .replie .sidebar { margin-left: calc(-1 * var(--sidebar)); }
 .marque {
   display: flex; gap: .75rem; align-items: center; padding: 1.2rem 1.1rem; border-bottom: 1px solid rgba(255,255,255,.08);
-  .logo { width: 40px; height: 40px; border-radius: 10px; background: rgba(255,255,255,.12); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; color: #fff; }
+  .logo { width: 44px; height: 44px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    box-shadow: 0 0 0 2px rgba(255,255,255,.18); img { width: 44px; height: 44px; border-radius: 50%; display: block; } }
   .nom { color: #fff; font-weight: 700; font-size: 1.1rem; letter-spacing: .05em; }
   .sous { font-size: .75rem; color: #94a3b8; }
 }
@@ -80,3 +81,5 @@ nav a {
   strong { color: #fff; }
   .droite { text-align: right; }
 }
+
+.topbar .armoiries { height: 40px; width: auto; margin-left: .2rem; }

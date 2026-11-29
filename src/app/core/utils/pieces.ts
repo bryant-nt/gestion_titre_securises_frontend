@@ -10,15 +10,22 @@ export const TYPES_DOCUMENT = [
   { code: 'PIECE_IDENTITE', libelle: 'Pièce d\'identité', icone: 'bi-person-vcard' },
   { code: 'QUITTANCE', libelle: 'Quittance', icone: 'bi-receipt' },
   { code: 'DUPLICATA_TITRE', libelle: 'Duplicata du titre (imprimé)', icone: 'bi-file-earmark-lock' },
+  { code: 'FICHE_PARCELLAIRE', libelle: 'Fiche parcellaire', icone: 'bi-map' },
+  { code: 'FICHE_PROPRIETE', libelle: 'Fiche de propriété', icone: 'bi-person-lines-fill' },
+  { code: 'FICHE_FACTURIER', libelle: 'Fiche facturier', icone: 'bi-receipt-cutoff' },
   { code: 'AUTRE', libelle: 'Autre document', icone: 'bi-file-earmark' }
 ] as const;
 
+/** Types lus dans la table type_document (remplis par TypesDocumentService après la connexion). */
+let REGISTRE: { code: string; libelle: string; icone: string }[] = [];
+export function enregistrerTypesDocument(l: { code: string; libelle: string; icone: string }[]): void { REGISTRE = l; }
+
 export function libelleTypeDocument(code: string): string {
-  return TYPES_DOCUMENT.find(t => t.code === code)?.libelle ?? code;
+  return REGISTRE.find(t => t.code === code)?.libelle ?? TYPES_DOCUMENT.find(t => t.code === code)?.libelle ?? code;
 }
 
 export function iconeTypeDocument(code: string): string {
-  return TYPES_DOCUMENT.find(t => t.code === code)?.icone ?? 'bi-file-earmark';
+  return REGISTRE.find(t => t.code === code)?.icone ?? TYPES_DOCUMENT.find(t => t.code === code)?.icone ?? 'bi-file-earmark';
 }
 
 export interface PieceAttendue { libelle: string; types: string[]; obligatoire: boolean; }

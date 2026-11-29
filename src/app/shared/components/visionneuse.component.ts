@@ -8,8 +8,9 @@ import { TitreService } from '../../core/services/titre.service';
 import { ToastService } from '../../core/services/toast.service';
 import { messageErreur } from '../../core/utils/erreurs';
 import { tailleLisible, telecharger } from '../../core/utils/fichiers';
-import { TYPES_DOCUMENT, iconeTypeDocument, libelleTypeDocument, piecesAttendues, prochainType } from '../../core/utils/pieces';
+import { iconeTypeDocument, libelleTypeDocument, piecesAttendues, prochainType } from '../../core/utils/pieces';
 import { DialogueService } from './dialogue.service';
+import { TypesDocumentService } from '../../core/services/types-document.service';
 
 /** Document choisi mais pas encore envoyé (titre pas encore enregistré). */
 interface DocumentEnAttente {
@@ -72,7 +73,7 @@ const FORMATS = /\.(pdf|tiff?|jpe?g|png)$/i;
                (dragleave)="survol.set(false)" (drop)="deposer($event)">
             <label class="etiquette">Type du document à ajouter</label>
             <select [(ngModel)]="typeAjout">
-              @for (t of types; track t.code) { <option [value]="t.code">{{ t.libelle }}</option> }
+              @for (t of types(); track t.code) { <option [value]="t.code">{{ t.libelle }}</option> }
             </select>
             <label class="btn primaire bloc-btn" [class.desactive]="envoi()">
               <i class="bi bi-folder2-open"></i> Choisir le(s) fichier(s)
@@ -239,7 +240,9 @@ export class VisionneuseComponent implements OnChanges, OnDestroy {
   private dialogue = inject(DialogueService);
   private sanitizer = inject(DomSanitizer);
 
-  types = TYPES_DOCUMENT.filter(t => t.code !== 'DUPLICATA_TITRE');   // le duplicata est ajouté par l'impression
+  private typesDocument = inject(TypesDocumentService);
+  /** Types proposés à l'ajout (table type_document ; le duplicata est ajouté par l'impression). */
+  types = this.typesDocument.pourAjout;
   typeAjout = 'PV_BORNAGE';
   documents = signal<DocumentScanne[]>([]);
   attente = signal<DocumentEnAttente[]>([]);
@@ -271,9 +274,13 @@ export class VisionneuseComponent implements OnChanges, OnDestroy {
   ]);
 
   /** Documents rangés dans l'ordre des types de pièces. */
-  groupes = computed(() => TYPES_DOCUMENT
-    .map(t => ({ type: t.code as string, elements: this.elements().filter(e => e.typeDocument === t.code) }))
-    .filter(g => g.elements.length > 0));
+  groupes = computed(() => {
+    const codes = this.typesDocument.types().map(t => t.code);
+    const autres = [...new Set(this.elements().map(e => e.typeDocument))].filter(c => !codes.includes(c));
+    return [...codes, ...autres]
+      .map(c => ({ type: c, elements: this.elements().filter(e => e.typeDocument === c) }))
+      .filter(g => g.elements.length > 0);
+  });
 
   ngOnChanges(ch: SimpleChanges): void {
     this.natureSig.set(this.nature);

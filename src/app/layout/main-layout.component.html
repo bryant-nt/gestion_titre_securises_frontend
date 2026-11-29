@@ -2,7 +2,7 @@
   <!-- ======== Barre latérale ======== -->
   <aside class="sidebar">
     <div class="marque">
-      <div class="logo"><i class="bi bi-shield-check"></i></div>
+      <div class="logo"><img src="logos/dtfcn.png" alt="DTFCN" /></div>
       <div>
         <div class="nom">SITFS</div>
         <div class="sous">Titres Fonciers Sécurisés</div>
@@ -25,9 +25,10 @@
   <div class="principal">
     <header class="topbar">
       <button class="btn icone lien" (click)="menuOuvert.set(!menuOuvert())" title="Menu"><i class="bi bi-list"></i></button>
+      <img class="armoiries" src="logos/armoiries.png" alt="Armoiries du Burundi" />
       <div class="institution">
         <strong>République du Burundi</strong>
-        <span></span>
+        <span>{{ (infos$ | async)?.institution || 'Direction des Titres Fonciers et du Cadastre National' }}</span>
       </div>
       <span class="espace"></span>
 

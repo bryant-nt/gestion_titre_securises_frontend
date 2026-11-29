@@ -22,6 +22,10 @@ export class TitreService {
     return this.http.get<Page<TitreListItem>>(`${this.api}/titres`, { params });
   }
 
+  /** Volume et folio proposés pour une première délivrance (paramètres du livre foncier). */
+  prochainFolio(): Observable<{ volume: string; folio: string; foliosParVolume: number; configure: boolean }> {
+    return this.http.get<{ volume: string; folio: string; foliosParVolume: number; configure: boolean }>(`${this.api}/titres/livre/prochain`);
+  }
   obtenir(id: number): Observable<Titre> { return this.http.get<Titre>(`${this.api}/titres/${id}`); }
   creer(t: TitreRequest): Observable<Titre> { return this.http.post<Titre>(`${this.api}/titres`, t); }
   modifier(id: number, t: TitreRequest): Observable<Titre> { return this.http.put<Titre>(`${this.api}/titres/${id}`, t); }

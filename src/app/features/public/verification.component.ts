@@ -13,8 +13,9 @@ import { PublicService } from '../../core/services/public.service';
   template: `
     <div class="page">
       <div class="carte boite">
-        <div class="entete"><i class="bi bi-qr-code-scan"></i>
-          <div><h1>Vérification d'un titre foncier</h1><p class="doux">République du Burundi – Titres fonciers sécurisés</p></div></div>
+        <div class="entete"><img class="armoiries" src="logos/armoiries.png" alt="Armoiries du Burundi" />
+          <div><h1>Vérification d'un titre foncier</h1><p class="doux">République du Burundi – Direction des Titres Fonciers et du Cadastre National</p></div>
+          <img class="dtfcn" src="logos/dtfcn.png" alt="DTFCN" /></div>
         <form class="ligne" (ngSubmit)="verifier()">
           <input name="code" [(ngModel)]="code" placeholder="Code de vérification (ex. K7QM-2XRA-94TD-PF3W)" class="mono" />
           <button class="btn primaire" [disabled]="!code.trim()">Vérifier</button>
@@ -46,7 +47,8 @@ import { PublicService } from '../../core/services/public.service';
   styles: [`.page { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:1rem;
               background:linear-gradient(150deg,#0b2440,#12355b); }
             .boite { width:100%; max-width:620px; display:flex; flex-direction:column; gap:1rem; }
-            .entete { display:flex; gap:1rem; align-items:center; > i { font-size:2.2rem; color:var(--primaire); } h1 { margin:0; } p { margin:0; } }
+            .entete { display:flex; gap:1rem; align-items:center; h1 { margin:0; } p { margin:0; } > div { flex:1; }
+              .armoiries { height:64px; } .dtfcn { height:58px; width:58px; border-radius:50%; } }
             form input { flex:1; }
             .resultat { display:flex; gap:.75rem; align-items:center; padding:1rem; border-radius:10px; font-size:1rem; i { font-size:1.8rem; } }
             .resultat.ok { background:var(--accent-clair); color:#14532d; }

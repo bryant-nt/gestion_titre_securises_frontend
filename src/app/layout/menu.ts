@@ -46,7 +46,8 @@ export const MENU: GroupeMenu[] = [
     entrees: [
       { libelle: 'Textes fixes du titre', icone: 'file-earmark-richtext', lien: '/parametrage/modeles', permissions: ['MODELE_VIEW'] },
       { libelle: 'Paramètres et impression', icone: 'sliders', lien: '/parametrage/parametres', permissions: ['PARAMETRE_MANAGE'] },
-      { libelle: 'Provinces et communes', icone: 'geo-alt', lien: '/parametrage/referentiels', permissions: ['REFERENTIEL_MANAGE'] }
+      { libelle: 'Provinces et communes', icone: 'geo-alt', lien: '/parametrage/referentiels', permissions: ['REFERENTIEL_MANAGE'] },
+      { libelle: 'Types de documents', icone: 'files', lien: '/parametrage/types-documents', permissions: ['REFERENTIEL_MANAGE'] }
     ]
   }
 ];
