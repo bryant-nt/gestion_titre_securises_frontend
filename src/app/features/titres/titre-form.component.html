@@ -100,12 +100,18 @@
       <div class="grille g3">
         <div class="champ">
           <label>Commune <span class="requis">*</span></label>
-          <select formControlName="communeId">
+          <select formControlName="communeId" (change)="form.patchValue({ zone: '' })">
             <option [ngValue]="null">— Choisir —</option>
             @for (c of communes(); track c.id) { <option [ngValue]="c.id">{{ c.nom }} ({{ c.provinceNom }})</option> }
           </select>
         </div>
-        <div class="champ"><label>Zone</label><input formControlName="zone" /></div>
+        <div class="champ"><label>Zone</label>
+          <select formControlName="zone">
+            <option value="">{{ !form.value.communeId ? '— Choisir d\'abord la commune —' : zones().length ? '— Choisir —' : '— Aucune zone pour cette commune —' }}</option>
+            @for (z of zones(); track z.id) { <option [value]="z.nom">{{ z.nom }}</option> }
+            @if (zoneHorsListe()) { <option [value]="form.value.zone">{{ form.value.zone }} (ancienne saisie)</option> }
+          </select>
+        </div>
         <div class="champ span2"><label>Localité / lieu-dit <span class="requis">*</span></label><input formControlName="localite" placeholder="ex. Kizingwe-Bibare" /></div>
         <div class="champ"><label>N° cadastral</label><input formControlName="numeroCadastral" placeholder="ex. 01/23271" /></div>
         <div class="champ"><label>Volume <span class="requis">*</span></label><input formControlName="volume" class="mono" placeholder="ex. E DXLVI" /></div>

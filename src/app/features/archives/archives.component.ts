@@ -172,7 +172,7 @@ interface Noeud { type: 'tous' | 'statut' | 'bloc' | 'magasin' | 'etagere' | 'cl
                 <span class="cote mono">{{ d.cote }}</span>
                 @if (d.statut === 'SORTI') { <span class="etat orange" [class.retard]="d.enRetard"><i class="bi bi-box-arrow-up-right"></i> {{ d.emprunteur }}</span> }
                 @else if (d.emplacement) { <span class="etat"><i class="bi bi-geo-alt"></i> {{ d.emplacement }}</span> }
-                @else { <span class="etat gris"><i class="bi bi-inbox"></i> À classer</span> }
+                @else { <span class="etat rouge"><i class="bi bi-inbox"></i> À classer</span> }
                 <span class="pieces"><i class="bi bi-files"></i> {{ d.nombrePieces }}</span>
                 @if (d.elements.length) {
                   <span class="a-part">
@@ -249,7 +249,7 @@ interface Noeud { type: 'tous' | 'statut' | 'bloc' | 'magasin' | 'etagere' | 'cl
       .cadastral { font-size:.82rem; color:var(--primaire); font-weight:600; }
       .cote { font-size:.68rem; color:var(--texte-doux); }
       .etat { font-size:.68rem; color:#4d7c0f; margin-top:.15rem; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-      .etat.gris { color:#64748b; } .etat.orange { color:#b45309; } .etat.retard { color:var(--danger); font-weight:600; }
+      .etat.gris { color:#64748b; } .etat.rouge { color:#c92f17; font-weight:600; } .etat.orange { color:#b45309; } .etat.retard { color:var(--danger); font-weight:600; }
       .pieces { position:absolute; top:.5rem; right:.6rem; font-size:.68rem; color:var(--texte-doux); }
       .a-part { position:absolute; top:.45rem; left:.55rem; display:flex; flex-direction:column; gap:.1rem; font-size:.78rem; color:#cbd5e1;
         .range { color:#2f6aa6; } .ici { color:#d97706; } } }

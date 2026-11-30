@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   ActiviteUtilisateur, Commune, DemandeReimpression, ElementCorbeille, Impression, JournalAudit, JournalConnexion,
-  MessageResponse, ModeleTexte, Page, Parametre, Permission, Province, Role, Session, TableauDeBord, Utilisateur
+  MessageResponse, ModeleTexte, Page, Parametre, Permission, Province, Role, Session, TableauDeBord, Utilisateur, Zone
 } from '../models/api.models';
 
 function params(obj: Record<string, unknown>): HttpParams {
@@ -73,6 +73,13 @@ export class AdminService {
   }
   creerCommune(c: unknown) { return this.http.post<Commune>(`${this.api}/parametrage/communes`, c); }
   modifierCommune(id: number, c: unknown) { return this.http.put<Commune>(`${this.api}/parametrage/communes/${id}`, c); }
+  /** Zones : sans communeId = toutes ; actives = false pour inclure les zones désactivées. */
+  zones(communeId: number | null = null, actives = true): Observable<Zone[]> {
+    return this.http.get<Zone[]>(`${this.api}/parametrage/zones`, { params: params({ communeId, actives }) });
+  }
+  creerZone(z: unknown) { return this.http.post<Zone>(`${this.api}/parametrage/zones`, z); }
+  modifierZone(id: number, z: unknown) { return this.http.put<Zone>(`${this.api}/parametrage/zones/${id}`, z); }
+  supprimerZone(id: number) { return this.http.delete<MessageResponse>(`${this.api}/parametrage/zones/${id}`); }
 
   // ---- Statistiques et rapports
   tableauDeBord(): Observable<TableauDeBord> { return this.http.get<TableauDeBord>(`${this.api}/statistiques/tableau-de-bord`); }

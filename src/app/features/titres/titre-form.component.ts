@@ -4,7 +4,7 @@ import { FormArray, FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Va
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, Subject, catchError, debounceTime, merge, of, switchMap } from 'rxjs';
 import {
-  Borne, Commune, Construction, CroquisApercu, ModeleTexte, Proprietaire, Titre, TitreRequest
+  Borne, Commune, Construction, CroquisApercu, ModeleTexte, Proprietaire, Titre, TitreRequest, Zone
 } from '../../core/models/api.models';
 import { AdminService } from '../../core/services/admin.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -42,6 +42,8 @@ export class TitreFormComponent implements OnInit, OnDestroy {
   onglet = signal<Onglet>('livre');
   titre = signal<Titre | null>(null);
   communes = signal<Commune[]>([]);
+  /** Zones de la commune choisie (table zone, paramétrage › Provinces, communes et zones). */
+  zones = signal<Zone[]>([]);
   actes = signal<ModeleTexte[]>([]);
   croquis = signal<CroquisApercu | null>(null);
   imageCroquis = signal<string | null>(null);
@@ -143,6 +145,7 @@ export class TitreFormComponent implements OnInit, OnDestroy {
       .pipe(debounceTime(400)).subscribe(() => this.calculerCroquis());
     this.form.valueChanges.subscribe(() => this.contiguite.set(this.phraseContiguite()));
     this.form.get('nature')!.valueChanges.subscribe(n => this.reglerAncienTitre(n));
+    this.form.get('communeId')!.valueChanges.subscribe(id => this.chargerZones(id));
 
     const id = Number(this.route.snapshot.paramMap.get('id'));
     if (id) {
@@ -152,6 +155,17 @@ export class TitreFormComponent implements OnInit, OnDestroy {
       for (let i = 1; i <= 4; i++) this.ajouterBorne();
       this.admin.valeursDefaut().subscribe(v => this.form.patchValue({ conservateurNom: v.conservateurNom, lieuDelivrance: v.lieuDelivrance }));
     }
+  }
+
+  private chargerZones(communeId: number | null): void {
+    if (!communeId) { this.zones.set([]); return; }
+    this.admin.zones(communeId).subscribe({ next: z => this.zones.set(z), error: () => this.zones.set([]) });
+  }
+
+  /** Zone d'un titre existant qui n'est pas (ou plus) dans la liste de la commune : on la garde affichée. */
+  zoneHorsListe(): boolean {
+    const v = (this.form.value.zone ?? '').trim();
+    return !!v && !this.zones().some(z => z.nom === v);
   }
 
   // =====================================================================

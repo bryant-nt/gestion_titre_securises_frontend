@@ -316,6 +316,7 @@ export interface ModeleTexte {
 
 export interface Province { id: number; code: string; nom: string; }
 export interface Commune { id: number; code: string; nom: string; actif: boolean; provinceId: number; provinceNom: string; }
+export interface Zone { id: number; code: string | null; nom: string; actif: boolean; communeId: number; communeNom: string; provinceNom: string; }
 
 // ---- Statistiques
 export interface Libelle { libelle: string; valeur: number; }

@@ -1,6 +1,6 @@
 import { Component, Input } from '@angular/core';
 
-/** Icône de dossier d'archive (chemise verte avec feuilles). La couleur suit la situation du dossier. */
+/** Icône de dossier d'archive : verte = rangée, rouge = pas encore archivée (à classer), orange = sortie. */
 @Component({
   selector: 'app-dossier-icone',
   standalone: true,
@@ -41,6 +41,6 @@ export class DossierIconeComponent {
 
 const COULEURS = {
   enPlace: { dos1: '#a8cf4a', dos2: '#86b22f', face1: '#c2e266', face2: '#97c43a' },
-  nonClasse: { dos1: '#c9d4a4', dos2: '#a9b884', face1: '#dfe7c2', face2: '#bccb93' },
+  nonClasse: { dos1: '#d9381e', dos2: '#a8230f', face1: '#ef5a3a', face2: '#c92f17' },
   sorti: { dos1: '#f2b552', dos2: '#d98f1f', face1: '#ffcf72', face2: '#eaa433' }
 };
